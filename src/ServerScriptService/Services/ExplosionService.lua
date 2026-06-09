@@ -63,6 +63,7 @@ local function createFirePart(x: number, y: number)
 	firePart.Name = `Fire_{x}_{y}`
 	firePart.Anchored = true
 	firePart.CanCollide = false
+	firePart.CastShadow = false
 	firePart.Material = Enum.Material.Neon
 	firePart.Color = Color3.fromRGB(255, 98, 42)
 	firePart.Transparency = 0.15

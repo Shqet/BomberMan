@@ -41,10 +41,11 @@ local function createBombPart(x: number, y: number)
 	bombPart.Shape = Enum.PartType.Ball
 	bombPart.Anchored = true
 	bombPart.CanCollide = false
+	bombPart.CastShadow = false
 	bombPart.Material = Enum.Material.SmoothPlastic
 	bombPart.Color = Color3.fromRGB(18, 18, 22)
-	bombPart.Size = Vector3.new(cellSize * 0.62, cellSize * 0.62, cellSize * 0.62)
-	bombPart.Position = GridUtils.GridToWorld(x, y) + Vector3.new(0, cellSize * 0.31, 0)
+	bombPart.Size = Vector3.new(cellSize * 0.42, cellSize * 0.42, cellSize * 0.42)
+	bombPart.Position = GridUtils.GridToWorld(x, y) + Vector3.new(0, cellSize * 0.21, 0)
 	bombPart:SetAttribute("GridX", x)
 	bombPart:SetAttribute("GridY", y)
 	bombPart:SetAttribute("CellType", CellTypes.Bomb)

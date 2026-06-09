@@ -59,6 +59,7 @@ local function createCellPart(cell)
 
 	part.Name = `{cell.type}_{cell.x}_{cell.y}`
 	part.Anchored = true
+	part.CastShadow = false
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	part.Material = Enum.Material.SmoothPlastic
@@ -90,6 +91,7 @@ local function createPerimeterWallPart(x: number, y: number)
 
 	part.Name = `PerimeterWall_{x}_{y}`
 	part.Anchored = true
+	part.CastShadow = false
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	part.Material = Enum.Material.SmoothPlastic
