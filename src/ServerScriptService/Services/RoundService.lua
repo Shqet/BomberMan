@@ -15,6 +15,7 @@ RoundService._roundStartedAt = nil
 RoundService._roundEndsAt = nil
 RoundService._roundToken = 0
 RoundService._roundStartingCallbacks = {}
+RoundService._roundPlayerCount = 0
 
 function RoundService:Init(arenaService, playerStateService, remoteService)
 	self._arenaService = arenaService
@@ -84,6 +85,8 @@ function RoundService:StartRound()
 		return
 	end
 
+	self._roundPlayerCount = #players
+
 	local spawnCells = self._arenaService:GetSpawnCells()
 
 	for _, callback in ipairs(self._roundStartingCallbacks) do
@@ -145,13 +148,13 @@ function RoundService:CheckWinCondition()
 	end
 
 	local alivePlayers = self._playerStateService:GetAlivePlayers()
-	if #alivePlayers == 1 then
+	if self._roundPlayerCount >= 2 and #alivePlayers == 1 then
 		self:FinishRound({
 			type = "Winner",
 			reason = "LastAlive",
 			winnerUserId = alivePlayers[1].UserId,
 		})
-	elseif #alivePlayers == 0 then
+	elseif self._roundPlayerCount >= 1 and #alivePlayers == 0 then
 		self:FinishRound({
 			type = "Draw",
 			reason = "NoPlayersAlive",
