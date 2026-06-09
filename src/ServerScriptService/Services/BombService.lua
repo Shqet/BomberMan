@@ -1,0 +1,217 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local BombStates = require(Shared.BombStates)
+local CellTypes = require(Shared.CellTypes)
+local CurseTypes = require(Shared.CurseTypes)
+local GameConfig = require(Shared.GameConfig)
+local GridUtils = require(Shared.GridUtils)
+
+local BombService = {}
+
+BombService._arenaService = nil
+BombService._playerStateService = nil
+BombService._roundService = nil
+BombService._remoteService = nil
+BombService._bombsByKey = {}
+BombService._bombsFolder = nil
+
+local function getCharacterPosition(player: Player): Vector3?
+	local character = player.Character
+	if not character then
+		return nil
+	end
+
+	local rootPart = character:FindFirstChild("HumanoidRootPart")
+	if not rootPart or not rootPart:IsA("BasePart") then
+		return nil
+	end
+
+	return rootPart.Position
+end
+
+local function createBombPart(x: number, y: number)
+	local cellSize = GameConfig.Grid.CellSize
+	local bombPart = Instance.new("Part")
+
+	bombPart.Name = `Bomb_{x}_{y}`
+	bombPart.Shape = Enum.PartType.Ball
+	bombPart.Anchored = true
+	bombPart.CanCollide = false
+	bombPart.Material = Enum.Material.SmoothPlastic
+	bombPart.Color = Color3.fromRGB(18, 18, 22)
+	bombPart.Size = Vector3.new(cellSize * 0.62, cellSize * 0.62, cellSize * 0.62)
+	bombPart.Position = GridUtils.GridToWorld(x, y) + Vector3.new(0, cellSize * 0.31, 0)
+	bombPart:SetAttribute("GridX", x)
+	bombPart:SetAttribute("GridY", y)
+	bombPart:SetAttribute("CellType", CellTypes.Bomb)
+
+	return bombPart
+end
+
+function BombService:Init(arenaService, playerStateService, roundService, remoteService)
+	self._arenaService = arenaService
+	self._playerStateService = playerStateService
+	self._roundService = roundService
+	self._remoteService = remoteService
+end
+
+function BombService:Start()
+	local bombsFolder = Workspace:FindFirstChild("Bombs")
+	if not bombsFolder then
+		bombsFolder = Instance.new("Folder")
+		bombsFolder.Name = "Bombs"
+		bombsFolder.Parent = Workspace
+	end
+
+	self._bombsFolder = bombsFolder
+
+	self._remoteService:GetEvent("RequestPlaceBomb").OnServerEvent:Connect(function(player)
+		self:RequestPlaceBomb(player)
+	end)
+end
+
+function BombService:RequestPlaceBomb(player: Player)
+	local canPlace, reason, x, y = self:CanPlaceBomb(player)
+	if not canPlace then
+		return false, reason
+	end
+
+	return true, self:PlaceBomb(player, x, y)
+end
+
+function BombService:CanPlaceBomb(player: Player): (boolean, string?, number?, number?)
+	if not self._roundService:IsPlaying() then
+		return false, "RoundNotPlaying"
+	end
+
+	local state = self._playerStateService:GetState(player)
+	if not state then
+		return false, "MissingPlayerState"
+	end
+
+	if not state.isAlive then
+		return false, "PlayerDead"
+	end
+
+	if state.currentCurse == CurseTypes.Constipation then
+		return false, "CurseBlocksBombs"
+	end
+
+	if state.activeBombs >= state.maxBombs then
+		return false, "BombLimitReached"
+	end
+
+	local position = getCharacterPosition(player)
+	if not position then
+		return false, "MissingCharacter"
+	end
+
+	local x, y = GridUtils.WorldToGrid(position)
+	if not self._arenaService:IsInsideGrid(x, y) then
+		return false, "OutsideArena"
+	end
+
+	local cell = self._arenaService:GetCell(x, y)
+	if not cell or not self._arenaService:IsWalkable(x, y, player) then
+		return false, "CellBlocked"
+	end
+
+	local key = GridUtils.ToKey(x, y)
+	if self._bombsByKey[key] then
+		return false, "CellHasBomb"
+	end
+
+	return true, nil, x, y
+end
+
+function BombService:PlaceBomb(player: Player, x: number, y: number)
+	local state = assert(self._playerStateService:GetState(player), "Player state must exist before placing bombs")
+	local key = GridUtils.ToKey(x, y)
+	local cell = assert(self._arenaService:GetCell(x, y), "Bomb cell must exist")
+
+	local bomb = {
+		owner = player,
+		x = x,
+		y = y,
+		key = key,
+		firePower = state.firePower,
+		state = BombStates.Ticking,
+		placedAt = os.clock(),
+		explodesAt = os.clock() + GameConfig.Bomb.FuseSeconds,
+		previousCellType = cell.type,
+		passAllowedPlayers = self:_getPlayersInCell(x, y),
+		part = createBombPart(x, y),
+	}
+
+	bomb.part.Parent = self._bombsFolder
+	self._bombsByKey[key] = bomb
+	self._arenaService:SetCellType(x, y, CellTypes.Bomb)
+	self._playerStateService:IncrementActiveBombs(player)
+
+	task.delay(GameConfig.Bomb.FuseSeconds, function()
+		self:DetonateBomb(bomb)
+	end)
+
+	return bomb
+end
+
+function BombService:DetonateBomb(bomb)
+	if bomb.state ~= BombStates.Ticking and bomb.state ~= BombStates.Detonating then
+		return
+	end
+
+	bomb.state = BombStates.Exploded
+	self:RemoveBomb(bomb)
+end
+
+function BombService:RemoveBomb(bomb)
+	if self._bombsByKey[bomb.key] ~= bomb then
+		return
+	end
+
+	self._bombsByKey[bomb.key] = nil
+
+	local cell = self._arenaService:GetCell(bomb.x, bomb.y)
+	if cell and cell.type == CellTypes.Bomb then
+		self._arenaService:SetCellType(bomb.x, bomb.y, bomb.previousCellType)
+	end
+
+	if bomb.part then
+		bomb.part:Destroy()
+	end
+
+	if bomb.owner and bomb.owner.Parent == Players then
+		self._playerStateService:DecrementActiveBombs(bomb.owner)
+	end
+end
+
+function BombService:GetBombAt(x: number, y: number)
+	return self._bombsByKey[GridUtils.ToKey(x, y)]
+end
+
+function BombService:ClearAll()
+	for _, bomb in pairs(table.clone(self._bombsByKey)) do
+		self:RemoveBomb(bomb)
+	end
+end
+
+function BombService:_getPlayersInCell(x: number, y: number)
+	local passAllowedPlayers = {}
+
+	for _, player in ipairs(Players:GetPlayers()) do
+		local position = getCharacterPosition(player)
+		if position then
+			local playerX, playerY = GridUtils.WorldToGrid(position)
+			if playerX == x and playerY == y then
+				passAllowedPlayers[player] = true
+			end
+		end
+	end
+
+	return passAllowedPlayers
+end
+
+return BombService

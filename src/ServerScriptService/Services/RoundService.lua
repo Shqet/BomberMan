@@ -14,6 +14,7 @@ RoundService._state = RoundStates.Waiting
 RoundService._roundStartedAt = nil
 RoundService._roundEndsAt = nil
 RoundService._roundToken = 0
+RoundService._roundStartingCallbacks = {}
 
 function RoundService:Init(arenaService, playerStateService, remoteService)
 	self._arenaService = arenaService
@@ -43,6 +44,10 @@ end
 
 function RoundService:IsPlaying(): boolean
 	return self._state == RoundStates.Playing
+end
+
+function RoundService:OnRoundStarting(callback)
+	table.insert(self._roundStartingCallbacks, callback)
 end
 
 function RoundService:SetState(state: string, result)
@@ -80,6 +85,10 @@ function RoundService:StartRound()
 	end
 
 	local spawnCells = self._arenaService:GetSpawnCells()
+
+	for _, callback in ipairs(self._roundStartingCallbacks) do
+		callback()
+	end
 
 	self._arenaService:GenerateArena()
 	self._arenaService:BuildArena()
