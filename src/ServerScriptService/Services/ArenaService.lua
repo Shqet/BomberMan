@@ -175,6 +175,10 @@ function ArenaService:IsInsideGrid(x: number, y: number): boolean
 	return GridUtils.IsInsideGrid(x, y)
 end
 
+function ArenaService:GetCellWorldCFrame(x: number, y: number): CFrame
+	return CFrame.new(GridUtils.GridToWorld(x, y))
+end
+
 function ArenaService:IsWalkable(x: number, y: number, _player: Player?): boolean
 	local cell = self:GetCell(x, y)
 	if not cell then
