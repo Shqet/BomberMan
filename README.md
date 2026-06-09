@@ -43,9 +43,22 @@ Minimum B is the main interview target:
 
 See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) for the full staged plan.
 
-## Running With Rojo
+## Running With Rojo And Rokit
 
-Install Rojo, then sync this project into Roblox Studio:
+Run commands from the project root:
+
+```text
+D:
+cd D:\Roblox\Bomber
+```
+
+Install project tools:
+
+```text
+rokit install
+```
+
+Start Rojo and sync this project into Roblox Studio:
 
 ```text
 rojo serve
