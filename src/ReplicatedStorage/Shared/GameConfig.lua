@@ -4,6 +4,11 @@ local GameConfig = {
 		Height = 9,
 		CellSize = 8,
 		Origin = Vector3.new(0, 0, 0),
+		WallHeight = 8,
+	},
+
+	Camera = {
+		Height = 95,
 	},
 
 	Round = {

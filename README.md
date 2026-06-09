@@ -65,3 +65,11 @@ rojo serve
 ```
 
 Open the Rojo Studio plugin and connect to the local server.
+
+## Current Controls
+
+```text
+F - place bomb
+```
+
+The camera is locked to a top-down view and jumping is disabled for the prototype arena.

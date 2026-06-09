@@ -182,6 +182,13 @@ function RoundService:_spawnCharacterAt(player: Player, spawnCell)
 	player:LoadCharacter()
 
 	local character = player.Character or player.CharacterAdded:Wait()
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.JumpPower = 0
+		humanoid.JumpHeight = 0
+		humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+	end
+
 	local pivot = self._arenaService:GetCellWorldCFrame(spawnCell.x, spawnCell.y) + Vector3.new(0, 4, 0)
 	character:PivotTo(pivot)
 end

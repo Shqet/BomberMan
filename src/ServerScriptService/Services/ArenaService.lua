@@ -31,38 +31,26 @@ local WALKABLE_CELLS = {
 	[CellTypes.Fire] = true,
 }
 
-local function isBorderCell(x: number, y: number): boolean
-	return x == 1
-		or y == 1
-		or x == GameConfig.Grid.Width
-		or y == GameConfig.Grid.Height
-end
-
 local function isInternalPillarCell(x: number, y: number): boolean
-	return x > 1
-		and x < GameConfig.Grid.Width
-		and y > 1
-		and y < GameConfig.Grid.Height
-		and x % 2 == 1
-		and y % 2 == 1
+	return x % 2 == 0 and y % 2 == 0
 end
 
 local function isSpawnSafeCell(x: number, y: number): boolean
 	local maxX = GameConfig.Grid.Width
 	local maxY = GameConfig.Grid.Height
 
-	return (x == 2 and y == 2)
-		or (x == 3 and y == 2)
-		or (x == 2 and y == 3)
-		or (x == maxX - 1 and y == 2)
-		or (x == maxX - 2 and y == 2)
-		or (x == maxX - 1 and y == 3)
-		or (x == 2 and y == maxY - 1)
-		or (x == 3 and y == maxY - 1)
-		or (x == 2 and y == maxY - 2)
-		or (x == maxX - 1 and y == maxY - 1)
-		or (x == maxX - 2 and y == maxY - 1)
-		or (x == maxX - 1 and y == maxY - 2)
+	return (x == 1 and y == 1)
+		or (x == 2 and y == 1)
+		or (x == 1 and y == 2)
+		or (x == maxX and y == 1)
+		or (x == maxX - 1 and y == 1)
+		or (x == maxX and y == 2)
+		or (x == 1 and y == maxY)
+		or (x == 2 and y == maxY)
+		or (x == 1 and y == maxY - 1)
+		or (x == maxX and y == maxY)
+		or (x == maxX - 1 and y == maxY)
+		or (x == maxX and y == maxY - 1)
 end
 
 local function createCellPart(cell)
@@ -95,20 +83,40 @@ local function createCellPart(cell)
 	return part
 end
 
+local function createPerimeterWallPart(x: number, y: number)
+	local cellSize = GameConfig.Grid.CellSize
+	local wallHeight = GameConfig.Grid.WallHeight
+	local part = Instance.new("Part")
+
+	part.Name = `PerimeterWall_{x}_{y}`
+	part.Anchored = true
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Material = Enum.Material.SmoothPlastic
+	part.Color = CELL_COLORS[CellTypes.SolidWall]
+	part.Size = Vector3.new(cellSize, wallHeight, cellSize)
+	part.Position = GridUtils.GridToWorld(x, y) + Vector3.new(0, wallHeight / 2 - 0.5, 0)
+	part:SetAttribute("GridX", x)
+	part:SetAttribute("GridY", y)
+	part:SetAttribute("CellType", CellTypes.SolidWall)
+
+	return part
+end
+
 function ArenaService:GenerateArena()
 	self._grid = {}
 	self._spawnCells = {
-		{ x = 2, y = 2 },
-		{ x = GameConfig.Grid.Width - 1, y = 2 },
-		{ x = 2, y = GameConfig.Grid.Height - 1 },
-		{ x = GameConfig.Grid.Width - 1, y = GameConfig.Grid.Height - 1 },
+		{ x = 1, y = 1 },
+		{ x = GameConfig.Grid.Width, y = 1 },
+		{ x = 1, y = GameConfig.Grid.Height },
+		{ x = GameConfig.Grid.Width, y = GameConfig.Grid.Height },
 	}
 
 	for y = 1, GameConfig.Grid.Height do
 		for x = 1, GameConfig.Grid.Width do
 			local cellType = CellTypes.Empty
 
-			if isBorderCell(x, y) or isInternalPillarCell(x, y) then
+			if isInternalPillarCell(x, y) then
 				cellType = CellTypes.SolidWall
 			end
 
@@ -152,7 +160,21 @@ function ArenaService:BuildArena()
 		createCellPart(cell).Parent = arenaFolder
 	end
 
+	self:_buildPerimeterWalls(arenaFolder)
+
 	return arenaFolder
+end
+
+function ArenaService:_buildPerimeterWalls(arenaFolder)
+	for x = 0, GameConfig.Grid.Width + 1 do
+		createPerimeterWallPart(x, 0).Parent = arenaFolder
+		createPerimeterWallPart(x, GameConfig.Grid.Height + 1).Parent = arenaFolder
+	end
+
+	for y = 1, GameConfig.Grid.Height do
+		createPerimeterWallPart(0, y).Parent = arenaFolder
+		createPerimeterWallPart(GameConfig.Grid.Width + 1, y).Parent = arenaFolder
+	end
 end
 
 function ArenaService:GetCell(x: number, y: number)

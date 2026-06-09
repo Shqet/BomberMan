@@ -5,7 +5,6 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local RequestPlaceBomb = Remotes:WaitForChild("RequestPlaceBomb")
 
 local PLACE_BOMB_KEYS = {
-	[Enum.KeyCode.Space] = true,
 	[Enum.KeyCode.F] = true,
 }
 
