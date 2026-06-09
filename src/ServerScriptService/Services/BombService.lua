@@ -15,6 +15,7 @@ BombService._arenaService = nil
 BombService._playerStateService = nil
 BombService._roundService = nil
 BombService._remoteService = nil
+BombService._explosionService = nil
 BombService._bombsByKey = {}
 BombService._bombsFolder = nil
 
@@ -51,11 +52,12 @@ local function createBombPart(x: number, y: number)
 	return bombPart
 end
 
-function BombService:Init(arenaService, playerStateService, roundService, remoteService)
+function BombService:Init(arenaService, playerStateService, roundService, remoteService, explosionService)
 	self._arenaService = arenaService
 	self._playerStateService = playerStateService
 	self._roundService = roundService
 	self._remoteService = remoteService
+	self._explosionService = explosionService
 end
 
 function BombService:Start()
@@ -152,19 +154,33 @@ function BombService:PlaceBomb(player: Player, x: number, y: number)
 	self._playerStateService:IncrementActiveBombs(player)
 
 	task.delay(GameConfig.Bomb.FuseSeconds, function()
-		self:DetonateBomb(bomb)
+		self:DetonateBomb(bomb, 0)
 	end)
 
 	return bomb
 end
 
-function BombService:DetonateBomb(bomb)
-	if bomb.state ~= BombStates.Ticking and bomb.state ~= BombStates.Detonating then
+function BombService:DetonateBomb(bomb, delaySeconds: number?)
+	if bomb.state ~= BombStates.Ticking then
 		return
 	end
 
-	bomb.state = BombStates.Exploded
-	self:RemoveBomb(bomb)
+	bomb.state = BombStates.Detonating
+
+	task.delay(delaySeconds or 0, function()
+		if self._bombsByKey[bomb.key] ~= bomb or bomb.state ~= BombStates.Detonating then
+			return
+		end
+
+		bomb.state = BombStates.Exploding
+
+		if self._explosionService then
+			self._explosionService:ExplodeBomb(bomb)
+		else
+			bomb.state = BombStates.Exploded
+			self:RemoveBomb(bomb)
+		end
+	end)
 end
 
 function BombService:RemoveBomb(bomb)
@@ -186,6 +202,8 @@ function BombService:RemoveBomb(bomb)
 	if bomb.owner and bomb.owner.Parent == Players then
 		self._playerStateService:DecrementActiveBombs(bomb.owner)
 	end
+
+	bomb.state = BombStates.Exploded
 end
 
 function BombService:GetBombAt(x: number, y: number)

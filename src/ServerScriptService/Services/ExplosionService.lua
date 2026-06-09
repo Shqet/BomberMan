@@ -1,0 +1,244 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local CellTypes = require(Shared.CellTypes)
+local GameConfig = require(Shared.GameConfig)
+local GridUtils = require(Shared.GridUtils)
+
+local ExplosionService = {}
+
+ExplosionService._arenaService = nil
+ExplosionService._playerStateService = nil
+ExplosionService._roundService = nil
+ExplosionService._bombService = nil
+ExplosionService._fireFolder = nil
+ExplosionService._fireGeneration = 0
+
+local BLOCKING_CELL_TYPES = {
+	[CellTypes.SolidWall] = true,
+	[CellTypes.SoftBlock] = true,
+	[CellTypes.Powerup] = true,
+	[CellTypes.Curse] = true,
+	[CellTypes.Bomb] = true,
+}
+
+local DESTROYED_BY_FIRE = {
+	[CellTypes.SoftBlock] = true,
+	[CellTypes.Powerup] = true,
+	[CellTypes.Curse] = true,
+}
+
+local function getCharacterRoot(player: Player): BasePart?
+	local character = player.Character
+	if not character then
+		return nil
+	end
+
+	local rootPart = character:FindFirstChild("HumanoidRootPart")
+	if rootPart and rootPart:IsA("BasePart") then
+		return rootPart
+	end
+
+	return nil
+end
+
+local function killCharacter(player: Player)
+	local character = player.Character
+	if not character then
+		return
+	end
+
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.Health = 0
+	end
+end
+
+local function createFirePart(x: number, y: number)
+	local cellSize = GameConfig.Grid.CellSize
+	local firePart = Instance.new("Part")
+
+	firePart.Name = `Fire_{x}_{y}`
+	firePart.Anchored = true
+	firePart.CanCollide = false
+	firePart.Material = Enum.Material.Neon
+	firePart.Color = Color3.fromRGB(255, 98, 42)
+	firePart.Transparency = 0.15
+	firePart.Size = Vector3.new(cellSize * 0.9, 0.45, cellSize * 0.9)
+	firePart.Position = GridUtils.GridToWorld(x, y) + Vector3.new(0, 0.15, 0)
+	firePart:SetAttribute("GridX", x)
+	firePart:SetAttribute("GridY", y)
+	firePart:SetAttribute("CellType", CellTypes.Fire)
+
+	return firePart
+end
+
+function ExplosionService:Init(arenaService, playerStateService, roundService)
+	self._arenaService = arenaService
+	self._playerStateService = playerStateService
+	self._roundService = roundService
+end
+
+function ExplosionService:SetBombService(bombService)
+	self._bombService = bombService
+end
+
+function ExplosionService:Start()
+	local fireFolder = Workspace:FindFirstChild("Fire")
+	if not fireFolder then
+		fireFolder = Instance.new("Folder")
+		fireFolder.Name = "Fire"
+		fireFolder.Parent = Workspace
+	end
+
+	self._fireFolder = fireFolder
+end
+
+function ExplosionService:ExplodeBomb(bomb)
+	if not self._bombService then
+		return
+	end
+
+	local blastCells = self:CalculateBlastCells(bomb.x, bomb.y, bomb.firePower)
+
+	self._bombService:RemoveBomb(bomb)
+	self:ApplyExplosion(blastCells)
+end
+
+function ExplosionService:CalculateBlastCells(originX: number, originY: number, firePower: number)
+	local blastCells = {
+		{
+			x = originX,
+			y = originY,
+			key = GridUtils.ToKey(originX, originY),
+			blocksFurtherBlast = false,
+		},
+	}
+
+	for _, direction in pairs(GridUtils.Directions) do
+		for distance = 1, firePower do
+			local x = originX + direction.X * distance
+			local y = originY + direction.Y * distance
+			local cell = self._arenaService:GetCell(x, y)
+
+			if not cell then
+				break
+			end
+
+			if cell.type == CellTypes.SolidWall then
+				break
+			end
+
+			local blocksFurtherBlast = BLOCKING_CELL_TYPES[cell.type] == true
+			table.insert(blastCells, {
+				x = x,
+				y = y,
+				key = GridUtils.ToKey(x, y),
+				previousCellType = cell.type,
+				blocksFurtherBlast = blocksFurtherBlast,
+			})
+
+			if cell.type == CellTypes.Bomb then
+				local chainedBomb = self._bombService:GetBombAt(x, y)
+				if chainedBomb then
+					self._bombService:DetonateBomb(chainedBomb, GameConfig.Bomb.ChainDetonationDelaySeconds)
+				end
+			end
+
+			if blocksFurtherBlast then
+				break
+			end
+		end
+	end
+
+	return blastCells
+end
+
+function ExplosionService:ApplyExplosion(blastCells)
+	local fireGeneration = self._fireGeneration
+	local fireParts = {}
+	local restoreCells = {}
+	local fireKeys = {}
+
+	for _, blastCell in ipairs(blastCells) do
+		local cell = self._arenaService:GetCell(blastCell.x, blastCell.y)
+		if cell and cell.type ~= CellTypes.SolidWall then
+			local previousCellType = cell.type
+
+			if previousCellType ~= CellTypes.Bomb then
+				local restoreType = previousCellType
+				if DESTROYED_BY_FIRE[previousCellType] then
+					restoreType = CellTypes.Empty
+				end
+
+				self._arenaService:SetCellType(blastCell.x, blastCell.y, CellTypes.Fire)
+				table.insert(restoreCells, {
+					x = blastCell.x,
+					y = blastCell.y,
+					restoreType = restoreType,
+				})
+			end
+
+			fireKeys[blastCell.key] = true
+			local firePart = createFirePart(blastCell.x, blastCell.y)
+			firePart.Parent = self._fireFolder
+			table.insert(fireParts, firePart)
+		end
+	end
+
+	self:_damagePlayersInFire(fireKeys)
+
+	task.delay(GameConfig.Bomb.FireLifetimeSeconds, function()
+		self:ClearFire(fireParts, restoreCells, fireGeneration)
+	end)
+end
+
+function ExplosionService:ClearFire(fireParts, restoreCells, fireGeneration: number?)
+	for _, firePart in ipairs(fireParts) do
+		firePart:Destroy()
+	end
+
+	if fireGeneration and fireGeneration ~= self._fireGeneration then
+		return
+	end
+
+	for _, restoreCell in ipairs(restoreCells) do
+		local cell = self._arenaService:GetCell(restoreCell.x, restoreCell.y)
+		if cell and cell.type == CellTypes.Fire then
+			self._arenaService:SetCellType(restoreCell.x, restoreCell.y, restoreCell.restoreType)
+		end
+	end
+end
+
+function ExplosionService:ClearAll()
+	self._fireGeneration += 1
+
+	if not self._fireFolder then
+		return
+	end
+
+	for _, child in ipairs(self._fireFolder:GetChildren()) do
+		child:Destroy()
+	end
+end
+
+function ExplosionService:_damagePlayersInFire(fireKeys)
+	for _, player in ipairs(Players:GetPlayers()) do
+		local state = self._playerStateService:GetState(player)
+		local rootPart = getCharacterRoot(player)
+
+		if state and state.isAlive and rootPart then
+			local x, y = GridUtils.WorldToGrid(rootPart.Position)
+			if fireKeys[GridUtils.ToKey(x, y)] then
+				self._playerStateService:SetAlive(player, false)
+				killCharacter(player)
+			end
+		end
+	end
+
+	self._roundService:CheckWinCondition()
+end
+
+return ExplosionService
