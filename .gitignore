@@ -1,0 +1,19 @@
+# Roblox Studio lock and temporary files
+*.rbxl.lock
+*.rbxlx.lock
+*.rbxm.lock
+*.rbxmx.lock
+*.tmp
+*.temp
+*.bak
+*.autosave
+
+# Roblox Studio local settings and logs
+*.log
+.vscode/
+.idea/
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store
