@@ -2,13 +2,13 @@ local GameConfig = {
 	Grid = {
 		Width = 13,
 		Height = 9,
-		CellSize = 8,
+		CellSize = 4,
 		Origin = Vector3.new(0, 0, 0),
-		WallHeight = 8,
+		WallHeight = 4,
 	},
 
 	Camera = {
-		Height = 95,
+		Height = 52,
 	},
 
 	Round = {
