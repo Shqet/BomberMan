@@ -25,12 +25,7 @@ local CURSE_ORDER = {
 	CurseTypes.Constipation,
 }
 
-local CURSE_COLORS = {
-	[CurseTypes.TurboSpeed] = Color3.fromRGB(90, 230, 255),
-	[CurseTypes.SlowSpeed] = Color3.fromRGB(120, 120, 170),
-	[CurseTypes.Diarrhea] = Color3.fromRGB(255, 216, 74),
-	[CurseTypes.Constipation] = Color3.fromRGB(172, 92, 255),
-}
+local CURSE_COLOR = Color3.fromRGB(145, 91, 187)
 
 local function getCharacterPosition(player: Player): Vector3?
 	local character = player.Character
@@ -59,13 +54,13 @@ local function createCursePart(curseType: string, x: number, y: number)
 	local cellSize = GameConfig.Grid.CellSize
 	local part = Instance.new("Part")
 
-	part.Name = `Curse_{curseType}_{x}_{y}`
+	part.Name = `Curse_{x}_{y}`
 	part.Shape = Enum.PartType.Ball
 	part.Anchored = true
 	part.CanCollide = false
 	part.CastShadow = false
 	part.Material = Enum.Material.Neon
-	part.Color = CURSE_COLORS[curseType] or Color3.fromRGB(145, 91, 187)
+	part.Color = CURSE_COLOR
 	part.Size = Vector3.new(cellSize * 0.48, cellSize * 0.48, cellSize * 0.48)
 	part.Position = GridUtils.GridToWorld(x, y) + Vector3.new(0, cellSize * 0.26, 0)
 	part:SetAttribute("GridX", x)
