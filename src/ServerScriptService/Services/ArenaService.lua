@@ -252,6 +252,26 @@ function ArenaService:GetSpawnCells()
 	return table.clone(self._spawnCells)
 end
 
+function ArenaService:GetCellsByType(cellType: string)
+	local cells = {}
+
+	for _, cell in pairs(self._grid) do
+		if cell.type == cellType then
+			table.insert(cells, cell)
+		end
+	end
+
+	table.sort(cells, function(left, right)
+		if left.y == right.y then
+			return left.x < right.x
+		end
+
+		return left.y < right.y
+	end)
+
+	return cells
+end
+
 function ArenaService:Start()
 	self:GenerateArena()
 	self:BuildArena()

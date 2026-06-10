@@ -13,6 +13,7 @@ ExplosionService._arenaService = nil
 ExplosionService._playerStateService = nil
 ExplosionService._roundService = nil
 ExplosionService._bombService = nil
+ExplosionService._powerupService = nil
 ExplosionService._fireFolder = nil
 ExplosionService._fireGeneration = 0
 
@@ -84,6 +85,10 @@ end
 
 function ExplosionService:SetBombService(bombService)
 	self._bombService = bombService
+end
+
+function ExplosionService:SetPowerupService(powerupService)
+	self._powerupService = powerupService
 end
 
 function ExplosionService:Start()
@@ -174,10 +179,15 @@ function ExplosionService:ApplyExplosion(blastCells)
 					restoreType = CellTypes.Empty
 				end
 
+				if previousCellType == CellTypes.Powerup and self._powerupService then
+					self._powerupService:RemovePowerupAt(blastCell.x, blastCell.y)
+				end
+
 				table.insert(restoreCells, {
 					x = blastCell.x,
 					y = blastCell.y,
 					restoreType = restoreType,
+					destroyedSoftBlock = previousCellType == CellTypes.SoftBlock,
 				})
 			end
 
@@ -212,6 +222,9 @@ function ExplosionService:ClearFire(fireParts, restoreCells, fireGeneration: num
 		local cell = self._arenaService:GetCell(restoreCell.x, restoreCell.y)
 		if cell and cell.type == CellTypes.Fire then
 			self._arenaService:SetCellType(restoreCell.x, restoreCell.y, restoreCell.restoreType)
+			if restoreCell.destroyedSoftBlock and self._powerupService then
+				self._powerupService:RevealHiddenItem(restoreCell.x, restoreCell.y)
+			end
 		end
 	end
 end

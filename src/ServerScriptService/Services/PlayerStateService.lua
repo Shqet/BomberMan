@@ -127,6 +127,18 @@ function PlayerStateService:DecrementActiveBombs(player: Player)
 	self:_broadcastPlayerState(player)
 end
 
+function PlayerStateService:AddMaxBombs(player: Player, amount: number)
+	local state = assert(self._states[player], "Player state must exist before applying powerups")
+	state.maxBombs += amount
+	self:_broadcastPlayerState(player)
+end
+
+function PlayerStateService:AddFirePower(player: Player, amount: number)
+	local state = assert(self._states[player], "Player state must exist before applying powerups")
+	state.firePower += amount
+	self:_broadcastPlayerState(player)
+end
+
 function PlayerStateService:_broadcastPlayerState(player: Player)
 	if not self._remoteService then
 		return
