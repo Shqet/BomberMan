@@ -67,6 +67,29 @@ local function getCharacterDominantGridCell(player: Player): (number?, number?)
 	return bestX, bestY
 end
 
+local function characterOverlapsGridCell(player: Player, x: number, y: number): boolean
+	local character = player.Character
+	if not character then
+		return false
+	end
+
+	local pivot, size = character:GetBoundingBox()
+	local halfSize = size / 2
+	local minX = pivot.Position.X - halfSize.X
+	local maxX = pivot.Position.X + halfSize.X
+	local minZ = pivot.Position.Z - halfSize.Z
+	local maxZ = pivot.Position.Z + halfSize.Z
+	local cellCenter = GridUtils.GridToWorld(x, y)
+	local cellHalfSize = GameConfig.Grid.CellSize / 2
+	local cellMinX = cellCenter.X - cellHalfSize
+	local cellMaxX = cellCenter.X + cellHalfSize
+	local cellMinZ = cellCenter.Z - cellHalfSize
+	local cellMaxZ = cellCenter.Z + cellHalfSize
+
+	return math.min(maxX, cellMaxX) > math.max(minX, cellMinX)
+		and math.min(maxZ, cellMaxZ) > math.max(minZ, cellMinZ)
+end
+
 local function createBombPart(x: number, y: number)
 	local cellSize = GameConfig.Grid.CellSize
 	local bombPart = Instance.new("Part")
@@ -78,8 +101,8 @@ local function createBombPart(x: number, y: number)
 	bombPart.CastShadow = false
 	bombPart.Material = Enum.Material.SmoothPlastic
 	bombPart.Color = Color3.fromRGB(18, 18, 22)
-	bombPart.Size = Vector3.new(cellSize * 0.42, cellSize * 0.42, cellSize * 0.42)
-	bombPart.Position = GridUtils.GridToWorld(x, y) + Vector3.new(0, cellSize * 0.21, 0)
+	bombPart.Size = Vector3.new(cellSize * 0.68, cellSize * 0.68, cellSize * 0.68)
+	bombPart.Position = GridUtils.GridToWorld(x, y) + Vector3.new(0, cellSize * 0.34, 0)
 	bombPart:SetAttribute("GridX", x)
 	bombPart:SetAttribute("GridY", y)
 	bombPart:SetAttribute("CellType", CellTypes.Bomb)
@@ -98,7 +121,7 @@ local function createBombBlockerPart(x: number, y: number)
 	blockerPart.CanQuery = false
 	blockerPart.CastShadow = false
 	blockerPart.Transparency = 1
-	blockerPart.Size = Vector3.new(cellSize * 0.86, cellSize * 1.6, cellSize * 0.86)
+	blockerPart.Size = Vector3.new(cellSize, cellSize * 1.6, cellSize)
 	blockerPart.Position = GridUtils.GridToWorld(x, y) + Vector3.new(0, cellSize * 0.8, 0)
 
 	return blockerPart
@@ -292,11 +315,8 @@ function BombService:_getPlayersInCell(x: number, y: number)
 	local passAllowedPlayers = {}
 
 	for _, player in ipairs(Players:GetPlayers()) do
-		local playerX, playerY = getCharacterDominantGridCell(player)
-		if playerX and playerY then
-			if playerX == x and playerY == y then
-				passAllowedPlayers[player] = true
-			end
+		if characterOverlapsGridCell(player, x, y) then
+			passAllowedPlayers[player] = true
 		end
 	end
 
@@ -306,13 +326,8 @@ end
 function BombService:_updateBombPassAllowedPlayers()
 	for _, bomb in pairs(self._bombsByKey) do
 		for player in pairs(table.clone(bomb.passAllowedPlayers)) do
-			local playerX, playerY = getCharacterDominantGridCell(player)
-			if not playerX or not playerY then
+			if not characterOverlapsGridCell(player, bomb.x, bomb.y) then
 				bomb.passAllowedPlayers[player] = nil
-			else
-				if playerX ~= bomb.x or playerY ~= bomb.y then
-					bomb.passAllowedPlayers[player] = nil
-				end
 			end
 		end
 
