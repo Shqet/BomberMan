@@ -1,0 +1,82 @@
+# Blast Grid Arena Project State
+
+Last updated: 2026-06-10
+
+## Working Rules
+
+- Commit each meaningful change.
+- Do not commit generated/editor/temp noise.
+- Ask the user when input or judgment is needed instead of guessing.
+- Do not overwrite or revert user changes without explicit request.
+- Use `rojo build default.project.json --output $env:TEMP\blast-grid-arena.rbxlx` as the baseline syntax/project check.
+
+## Current Architecture
+
+Rojo project rooted at `default.project.json`.
+
+Key shared modules:
+
+- `GameConfig`: gameplay tuning and grid constants.
+- `GridUtils`: grid/world conversion and directions.
+- `GridGeometry`: shared bounds, fire bounds, dominant cell, and overlap helpers.
+- `CellTypes`, `BombStates`, `RoundStates`, `PowerupTypes`, `CurseTypes`, `MonsterTypes`.
+
+Server services:
+
+- `ArenaService`: 13x11 grid, safe corner spawns, walls, soft blocks, visual cell parts.
+- `PlayerStateService`: alive state, bombs, fire power, curses, cups.
+- `SpawnService`: character loading, jump disabling, teleporting players to spawn cells.
+- `RoundService`: waiting/countdown/playing/finished flow, 3-minute timer, win/draw.
+- `BombService`: server-authoritative placement, limits, pass-through, chain state.
+- `ExplosionService`: blast calculation, narrow fire hitboxes, destruction/reveal logic.
+- `PowerupService`: hidden bomb/fire pickups, server-authoritative pickup.
+- `CurseService`: hidden skulls, timed curses, diarrhea bomb placement.
+- `ContactService`: fire contact and curse infection.
+- `MonsterService`: yellow and blue monsters, smooth visual movement, contact kill.
+- `MatchService`: cup awards and match winner.
+- `WorldVisualService`: lighting/shadow setup.
+- `RemoteService`: RemoteEvent creation/access.
+
+Client scripts:
+
+- `BombInput.client.lua`: sends desired bomb cell from client at key press time; server validates.
+- `PlayerControls.client.lua`: top-down camera, no jumping, temporary control lock during local loading overlay.
+- `Hud.client.lua`: timer, player stats, curse, cups.
+- `LoadingOverlay.client.lua`: local timed loading overlay; no server `Loading` round state.
+
+## Important Design Decisions
+
+- The server remains authoritative for bombs, pickups, curses, monster damage, fire damage, and round outcomes.
+- Client bomb placement sends intended grid cell to reduce latency feel; server accepts it only if near server-side player position and otherwise uses server validation.
+- Pickups are not client-authoritative. If responsiveness is needed, add client-side visual prediction only, then reconcile with server state.
+- `Loading` is not a `RoundState`. Loading overlay is client-timed from countdown events to avoid state-machine lockups.
+- Fire no longer fills an entire cell. `GameConfig.Bomb.FireWidthScale = 0.45`, and both instant explosion damage and ongoing contact use narrow fire bounds.
+- Explosion stops before blockers visually: soft blocks, powerups, curses, and bombs are affected, but their cell does not become fire.
+- Pickups use small central bounds: `Powerups.PickupBoundsScale = 0.42`, `Curses.PickupBoundsScale = 0.42`.
+- Monster damage uses visible monster position and `HumanoidRootPart` inside monster hitbox, not same-cell checks.
+
+## Recent Relevant Commits
+
+- `7efa60e` Reduce pickup contact bounds.
+- `90b1c0d` Tighten pickup and monster contact checks.
+- `a345793` Refactor explosion application flow.
+- `97af82c` Extract loading overlay client script.
+- `73fd173` Extract shared grid geometry helpers.
+- `798b090` Narrow explosion fire hitboxes.
+- `e8da851` Improve bomb placement responsiveness.
+
+## Current User Feedback / Likely Next Work
+
+- User wants client-side prediction for pickup responsiveness, but server must remain authoritative.
+- Implement safe pickup prediction as visual-only:
+  - hide or fade pickup locally when the local player touches its pickup bounds;
+  - server still confirms actual pickup through existing state/cell updates;
+  - restore local visual if server does not confirm after a short timeout.
+- Continue tuning collision/hitbox feel based on Studio playtests.
+
+## Known Risk Areas
+
+- Loading overlay timing is intentionally client-local; if the user wants it to hide actual arena rebuilds perfectly, a dedicated non-blocking server event may be needed.
+- Pickup prediction needs careful rollback to avoid visual desync.
+- Monster contact and fire contact now use tighter geometry; tune scales rather than returning to whole-cell checks.
+- Several services still use polling loops. This is acceptable for prototype scale, but future optimization can consolidate/contact-event these loops.
