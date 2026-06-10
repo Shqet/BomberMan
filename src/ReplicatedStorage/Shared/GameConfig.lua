@@ -46,8 +46,8 @@ local GameConfig = {
 		PickupBoundsScale = 0.42,
 		DurationSeconds = 15,
 		InfectionCooldownSeconds = 0.5,
-		TurboSpeedMultiplier = 2,
-		SlowSpeedMultiplier = 0.5,
+		TurboSpeedMultiplier = 4,
+		SlowSpeedMultiplier = 0.25,
 		DiarrheaBombIntervalSeconds = 0.6,
 	},
 
