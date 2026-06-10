@@ -78,15 +78,6 @@ function RoundService:StartCountdown()
 
 	self:SetState(RoundStates.Countdown)
 
-	local loadingLeadSeconds = math.min(GameConfig.Round.CountdownSeconds, GameConfig.Round.LoadingLeadSeconds)
-	task.delay(GameConfig.Round.CountdownSeconds - loadingLeadSeconds, function()
-		if token ~= self._roundToken or self._state ~= RoundStates.Countdown then
-			return
-		end
-
-		self:_broadcastRoundState(nil, true)
-	end)
-
 	task.delay(GameConfig.Round.CountdownSeconds, function()
 		if token ~= self._roundToken or self._state ~= RoundStates.Countdown then
 			return
@@ -212,7 +203,7 @@ function RoundService:_tryStartCountdown()
 	end
 end
 
-function RoundService:_broadcastRoundState(result, isLoading: boolean?)
+function RoundService:_broadcastRoundState(result)
 	if not self._remoteService then
 		return
 	end
@@ -221,7 +212,6 @@ function RoundService:_broadcastRoundState(result, isLoading: boolean?)
 		state = self._state,
 		remainingSeconds = self:GetRemainingSeconds(),
 		result = result,
-		isLoading = isLoading == true,
 	})
 end
 

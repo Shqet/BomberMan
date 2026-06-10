@@ -5,6 +5,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
+local RoundStates = require(Shared:WaitForChild("RoundStates"))
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local RoundStateChanged = Remotes:WaitForChild("RoundStateChanged")
@@ -13,6 +14,9 @@ local localPlayer = Players.LocalPlayer
 local playerModule = require(localPlayer:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule"))
 local controls = playerModule:GetControls()
 local controlsDisabledAt = nil
+local latestRoundState = RoundStates.Waiting
+local latestRemainingSeconds = 0
+local latestRoundReceivedAt = os.clock()
 
 local function disableJump(character)
 	local humanoid = character:WaitForChild("Humanoid")
@@ -53,10 +57,24 @@ end
 
 localPlayer.CharacterAdded:Connect(disableJump)
 RoundStateChanged.OnClientEvent:Connect(function(payload)
-	setControlsEnabled(not payload or payload.isLoading ~= true)
+	latestRoundState = if payload then payload.state else RoundStates.Waiting
+	latestRemainingSeconds = if payload then payload.remainingSeconds or 0 else 0
+	latestRoundReceivedAt = os.clock()
+	setControlsEnabled(true)
 end)
 
 RunService.RenderStepped:Connect(function()
+	local remainingSeconds = math.max(0, latestRemainingSeconds - (os.clock() - latestRoundReceivedAt))
+	local shouldDisableControls = latestRoundState == RoundStates.Countdown
+		and remainingSeconds <= GameConfig.Round.LoadingLeadSeconds
+		and remainingSeconds > 0
+
+	if shouldDisableControls and not controlsDisabledAt then
+		setControlsEnabled(false)
+	elseif not shouldDisableControls and controlsDisabledAt then
+		setControlsEnabled(true)
+	end
+
 	if controlsDisabledAt and os.clock() - controlsDisabledAt > 6 then
 		setControlsEnabled(true)
 	end
