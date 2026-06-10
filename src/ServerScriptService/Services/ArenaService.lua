@@ -77,6 +77,7 @@ local function createCellPart(cell)
 	elseif cell.type == CellTypes.SoftBlock then
 		part.Size = Vector3.new(cellSize * 0.95, cellSize * 0.9, cellSize * 0.95)
 		part.Position += Vector3.new(0, cellSize * 0.45 - 0.5, 0)
+		part.Transparency = 0.28
 	else
 		part.Size = Vector3.new(cellSize, 0.3, cellSize)
 		part.Position -= Vector3.new(0, 0.35, 0)

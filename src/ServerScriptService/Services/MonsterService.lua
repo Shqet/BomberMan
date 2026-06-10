@@ -1,5 +1,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -28,6 +29,10 @@ local MONSTER_COLORS = {
 	[MonsterTypes.YellowBall] = Color3.fromRGB(255, 174, 45),
 	[MonsterTypes.BlueCloud] = Color3.fromRGB(84, 186, 255),
 }
+
+local function getMonsterWorldPosition(x: number, y: number): Vector3
+	return GridUtils.GridToWorld(x, y) + Vector3.new(0, GameConfig.Grid.CellSize * 0.45, 0)
+end
 
 local function getCharacterPosition(player: Player): Vector3?
 	local character = player.Character
@@ -67,7 +72,7 @@ local function createMonsterPart(monsterType: string, x: number, y: number)
 	part.Material = Enum.Material.SmoothPlastic
 	part.Color = MONSTER_COLORS[monsterType] or Color3.fromRGB(255, 255, 255)
 	part.Size = Vector3.new(cellSize * 0.62, cellSize * 0.62, cellSize * 0.62)
-	part.Position = GridUtils.GridToWorld(x, y) + Vector3.new(0, cellSize * 0.31, 0)
+	part.Position = getMonsterWorldPosition(x, y)
 	part:SetAttribute("MonsterType", monsterType)
 	part:SetAttribute("GridX", x)
 	part:SetAttribute("GridY", y)
@@ -152,6 +157,7 @@ function MonsterService:_spawnMonster(monsterType: string)
 		direction = direction,
 		nextMoveAt = os.clock() + moveInterval,
 		moveInterval = moveInterval,
+		moveTween = nil,
 		part = createMonsterPart(monsterType, spawnCell.x, spawnCell.y),
 	}
 
@@ -223,12 +229,26 @@ function MonsterService:_moveMonster(monster, now: number)
 	if self:_canMonsterEnterCell(monster.type, nextX, nextY) then
 		monster.x = nextX
 		monster.y = nextY
-		monster.part.Position = GridUtils.GridToWorld(monster.x, monster.y) + Vector3.new(0, GameConfig.Grid.CellSize * 0.31, 0)
 		monster.part:SetAttribute("GridX", monster.x)
 		monster.part:SetAttribute("GridY", monster.y)
+		self:_tweenMonsterToCell(monster)
 	end
 
 	monster.nextMoveAt = now + monster.moveInterval
+end
+
+function MonsterService:_tweenMonsterToCell(monster)
+	if monster.moveTween then
+		monster.moveTween:Cancel()
+	end
+
+	local tweenInfo = TweenInfo.new(monster.moveInterval * 0.85, Enum.EasingStyle.Linear, Enum.EasingDirection.Out)
+	local tween = TweenService:Create(monster.part, tweenInfo, {
+		Position = getMonsterWorldPosition(monster.x, monster.y),
+	})
+
+	monster.moveTween = tween
+	tween:Play()
 end
 
 function MonsterService:_pickAvailableDirection(monster)
@@ -287,6 +307,10 @@ end
 
 function MonsterService:_removeMonster(index: number)
 	local monster = self._monsters[index]
+	if monster and monster.moveTween then
+		monster.moveTween:Cancel()
+	end
+
 	if monster and monster.part then
 		monster.part:Destroy()
 	end
