@@ -38,12 +38,12 @@ local GameConfig = {
 	Powerups = {
 		BombCount = 10,
 		FireCount = 10,
-		PickupBoundsScale = 0.55,
+		PickupBoundsScale = 0.42,
 	},
 
 	Curses = {
 		HiddenCount = 8,
-		PickupBoundsScale = 0.55,
+		PickupBoundsScale = 0.42,
 		DurationSeconds = 15,
 		InfectionCooldownSeconds = 0.5,
 		TurboSpeedMultiplier = 2,
