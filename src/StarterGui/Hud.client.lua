@@ -19,6 +19,7 @@ local latestRound = {
 	result = nil,
 }
 local localCurseReceivedAt = nil
+local loadingStartedAt = nil
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "BlastGridHud"
@@ -74,7 +75,7 @@ local function createLabel(name: string, parent: Instance, textSize: number, bol
 	return label
 end
 
-local topPanel = createPanel("TopPanel", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 12), UDim2.new(0, 320, 0, 58))
+local topPanel = createPanel("TopPanel", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 12), UDim2.new(0, 360, 0, 72))
 local topLayout = Instance.new("UIListLayout")
 topLayout.FillDirection = Enum.FillDirection.Vertical
 topLayout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -83,7 +84,7 @@ topLayout.Parent = topPanel
 
 local statusLabel = createLabel("Status", topPanel, 18, true)
 statusLabel.TextXAlignment = Enum.TextXAlignment.Center
-local timerLabel = createLabel("Timer", topPanel, 14, false)
+local timerLabel = createLabel("Timer", topPanel, 24, true)
 timerLabel.TextXAlignment = Enum.TextXAlignment.Center
 
 local statsPanel = createPanel("StatsPanel", Vector2.new(0, 0), UDim2.new(0, 12, 0, 84), UDim2.new(0, 220, 0, 132))
@@ -206,7 +207,14 @@ local function updateHud()
 	local roundState = latestRound.state
 	local resultText = getResultText()
 
-	loadingOverlay.Visible = roundState == RoundStates.Loading
+	if roundState == RoundStates.Loading then
+		loadingStartedAt = loadingStartedAt or os.clock()
+	elseif loadingStartedAt then
+		loadingStartedAt = nil
+	end
+
+	local loadingTimedOut = loadingStartedAt ~= nil and os.clock() - loadingStartedAt > 6
+	loadingOverlay.Visible = roundState == RoundStates.Loading and not loadingTimedOut
 
 	if resultText then
 		statusLabel.Text = resultText
@@ -215,7 +223,7 @@ local function updateHud()
 	end
 
 	if roundState == RoundStates.Playing then
-		timerLabel.Text = `Time {formatSeconds(getRoundRemaining())}`
+		timerLabel.Text = formatSeconds(getRoundRemaining())
 	elseif roundState == RoundStates.Countdown then
 		timerLabel.Text = `Starting in {math.ceil(getRoundRemaining())}`
 	else

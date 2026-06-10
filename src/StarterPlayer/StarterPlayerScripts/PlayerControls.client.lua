@@ -13,6 +13,7 @@ local RoundStateChanged = Remotes:WaitForChild("RoundStateChanged")
 local localPlayer = Players.LocalPlayer
 local playerModule = require(localPlayer:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule"))
 local controls = playerModule:GetControls()
+local controlsDisabledAt = nil
 
 local function disableJump(character)
 	local humanoid = character:WaitForChild("Humanoid")
@@ -39,8 +40,10 @@ end
 
 local function setControlsEnabled(isEnabled: boolean)
 	if isEnabled then
+		controlsDisabledAt = nil
 		controls:Enable()
 	else
+		controlsDisabledAt = os.clock()
 		controls:Disable()
 	end
 end
@@ -52,6 +55,12 @@ end
 localPlayer.CharacterAdded:Connect(disableJump)
 RoundStateChanged.OnClientEvent:Connect(function(payload)
 	setControlsEnabled(not payload or payload.state ~= RoundStates.Loading)
+end)
+
+RunService.RenderStepped:Connect(function()
+	if controlsDisabledAt and os.clock() - controlsDisabledAt > 6 then
+		setControlsEnabled(true)
+	end
 end)
 
 RunService:BindToRenderStep("BlastGridTopDownCamera", Enum.RenderPriority.Camera.Value + 1, updateCamera)

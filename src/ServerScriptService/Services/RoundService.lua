@@ -131,12 +131,16 @@ function RoundService:StartRound()
 	for index, player in ipairs(players) do
 		local spawnIndex = ((index - 1) % #spawnCells) + 1
 		self._playerStateService:ResetForRound(player, spawnIndex)
-		self:_spawnCharacterAt(player, spawnCells[spawnIndex])
 	end
 
 	self._roundStartedAt = os.clock()
 	self._roundEndsAt = self._roundStartedAt + GameConfig.Round.DurationSeconds
 	self:SetState(RoundStates.Playing)
+
+	for index, player in ipairs(players) do
+		local spawnIndex = ((index - 1) % #spawnCells) + 1
+		self:_spawnCharacterAt(player, spawnCells[spawnIndex])
+	end
 
 	task.delay(GameConfig.Round.DurationSeconds, function()
 		if token ~= self._roundToken or self._state ~= RoundStates.Playing then
