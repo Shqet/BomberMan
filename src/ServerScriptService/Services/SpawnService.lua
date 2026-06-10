@@ -13,6 +13,15 @@ function SpawnService:Init(arenaService, playerStateService)
 	self._playerStateService = playerStateService
 end
 
+local function getHumanoid(player: Player): Humanoid?
+	local character = player.Character
+	if not character then
+		return nil
+	end
+
+	return character:FindFirstChildOfClass("Humanoid")
+end
+
 function SpawnService:SpawnPlayersForRound(players, spawnCells)
 	local remainingSpawns = #players
 	local deadline = os.clock() + GameConfig.Round.SpawnTimeoutSeconds
@@ -29,6 +38,15 @@ function SpawnService:SpawnPlayersForRound(players, spawnCells)
 
 	while remainingSpawns > 0 and os.clock() < deadline do
 		task.wait()
+	end
+end
+
+function SpawnService:SetPlayersFrozen(players, isFrozen: boolean)
+	for _, player in ipairs(players) do
+		local humanoid = getHumanoid(player)
+		if humanoid then
+			humanoid.WalkSpeed = if isFrozen then 0 else GameConfig.Player.DefaultWalkSpeed
+		end
 	end
 end
 

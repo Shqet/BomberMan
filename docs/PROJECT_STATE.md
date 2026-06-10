@@ -25,7 +25,7 @@ Server services:
 
 - `ArenaService`: 13x11 grid, safe corner spawns, walls, soft blocks, visual cell parts.
 - `PlayerStateService`: alive state, bombs, fire power, curses, cups.
-- `SpawnService`: character loading, jump disabling, teleporting players to spawn cells.
+- `SpawnService`: character loading, jump disabling, teleporting players to spawn cells, pre-round freeze/unfreeze.
 - `RoundService`: lobby-triggered preparation, frozen countdown, playing/finished flow, 3-minute timer, win/draw.
 - `LobbyService`: ready-state lobby, minimum-player checks, explicit countdown start.
 - `BombService`: server-authoritative placement, limits, pass-through, chain state.
@@ -42,9 +42,9 @@ Client scripts:
 
 - `BombInput.client.lua`: sends desired bomb cell from client at key press time; server validates.
 - `PickupPrediction.client.lua`: visual-only local pickup prediction for powerups/skulls with rollback.
-- `PlayerControls.client.lua`: top-down camera, no jumping, temporary control lock during local loading overlay.
+- `PlayerControls.client.lua`: top-down camera, no jumping, countdown/out-of-round control lock.
 - `Hud.client.lua`: timer, player stats, curse, cups.
-- `LoadingOverlay.client.lua`: countdown overlay shown after server preparation/teleport and before `Playing`.
+- `CountdownOverlay.client.lua`: countdown overlay shown after server preparation/teleport and before `Playing`.
 
 ## Important Design Decisions
 

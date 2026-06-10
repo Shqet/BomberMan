@@ -14,7 +14,7 @@ local countdownEndsAt = 0
 local countdownStartedAt = nil
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "BlastGridLoadingOverlay"
+gui.Name = "BlastGridCountdownOverlay"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.DisplayOrder = 100
@@ -35,7 +35,7 @@ label.BackgroundTransparency = 1
 label.Font = Enum.Font.GothamBold
 label.Position = UDim2.fromScale(0.5, 0.5)
 label.Size = UDim2.new(0, 320, 0, 48)
-label.Text = "Loading..."
+label.Text = ""
 label.TextColor3 = Color3.fromRGB(245, 247, 250)
 label.TextSize = 24
 label.TextXAlignment = Enum.TextXAlignment.Center
