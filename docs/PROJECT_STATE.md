@@ -44,7 +44,8 @@ Client scripts:
 - `BombInput.client.lua`: sends desired bomb cell from client at key press time; server validates.
 - `PickupPrediction.client.lua`: visual-only local pickup prediction for powerups/skulls with rollback.
 - `PlayerControls.client.lua`: top-down camera, no jumping, countdown/out-of-round control lock.
-- `Hud.client.lua`: timer, player stats, curse, cups.
+- `Hud.client.lua`: HUD state/remotes orchestration.
+- `HudModules`: HUD UI factory plus lobby, round/status, stats, and cups view modules.
 - `CountdownOverlay.client.lua`: countdown overlay shown after server preparation/teleport and before `Playing`.
 
 ## Important Design Decisions
@@ -83,8 +84,8 @@ Client scripts:
 ## Current User Feedback / Likely Next Work
 
 - Recent multiplayer/lobby issues were addressed with ready lobby, late-join sync, prepared countdown, and lobby HUD resync.
-- Best next refactor: split `Hud.client.lua` into lobby, round/status, stats, cups, and UI factory modules.
-- Continue reducing duplicated client snapshot application code if more client scripts start consuming bootstrap state.
+- Best next refactor: continue reducing duplicated client snapshot application code if more client scripts start consuming bootstrap state.
+- Next UI candidate: improve responsive HUD sizing and layout for small/mobile viewports after Studio testing.
 - Continue tuning collision/hitbox feel based on Studio playtests.
 
 ## Known Risk Areas
