@@ -119,9 +119,9 @@ function ArenaService:GenerateArena()
 	self._cellPartsByKey = {}
 	self._spawnCells = {
 		{ x = 1, y = 1 },
+		{ x = GameConfig.Grid.Width, y = GameConfig.Grid.Height },
 		{ x = GameConfig.Grid.Width, y = 1 },
 		{ x = 1, y = GameConfig.Grid.Height },
-		{ x = GameConfig.Grid.Width, y = GameConfig.Grid.Height },
 	}
 
 	for y = 1, GameConfig.Grid.Height do
