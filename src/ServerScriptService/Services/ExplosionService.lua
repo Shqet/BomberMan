@@ -172,9 +172,11 @@ end
 
 function ExplosionService:ApplyExplosion(blastCells)
 	local fireGeneration = self._fireGeneration
-	local fireParts = {}
-	local restoreCells = {}
-	local fireCells = {}
+	local explosionContext = {
+		fireParts = {},
+		restoreCells = {},
+		fireCells = {},
+	}
 
 	for _, blastCell in ipairs(blastCells) do
 		local cell = self._arenaService:GetCell(blastCell.x, blastCell.y)
@@ -182,57 +184,71 @@ function ExplosionService:ApplyExplosion(blastCells)
 			local previousCellType = cell.type
 
 			if previousCellType ~= CellTypes.Bomb then
-				if previousCellType == CellTypes.Powerup and self._powerupService then
-					self._powerupService:RemovePowerupAt(blastCell.x, blastCell.y)
-				end
-
-				if previousCellType == CellTypes.Curse and self._curseService then
-					self._curseService:RemoveCurseAt(blastCell.x, blastCell.y)
-				end
-
+				self:_removeBurnablePickup(blastCell.x, blastCell.y, previousCellType)
 				if DESTROYED_BY_FIRE[previousCellType] and not blastCell.createsFire then
-					self._arenaService:SetCellType(blastCell.x, blastCell.y, CellTypes.Empty)
-					if previousCellType == CellTypes.SoftBlock and self._powerupService then
-						self._powerupService:RevealHiddenItem(blastCell.x, blastCell.y)
-					end
-					if previousCellType == CellTypes.SoftBlock and self._curseService then
-						self._curseService:RevealHiddenItem(blastCell.x, blastCell.y)
-					end
+					self:_destroyCellAt(blastCell.x, blastCell.y, previousCellType)
 				elseif blastCell.createsFire then
-					local restoreType = previousCellType
-					if DESTROYED_BY_FIRE[previousCellType] then
-						restoreType = CellTypes.Empty
-					end
-
-					table.insert(restoreCells, {
-						x = blastCell.x,
-						y = blastCell.y,
-						restoreType = restoreType,
-						destroyedSoftBlock = previousCellType == CellTypes.SoftBlock,
-					})
+					self:_queueRestoreCell(explosionContext.restoreCells, blastCell.x, blastCell.y, previousCellType)
 				end
 			end
 
 			if previousCellType ~= CellTypes.Bomb and blastCell.createsFire then
-				self._arenaService:SetCellType(blastCell.x, blastCell.y, CellTypes.Fire)
-
-				table.insert(fireCells, {
-					x = blastCell.x,
-					y = blastCell.y,
-					bounds = GridGeometry.GetFireBounds(blastCell.x, blastCell.y),
-				})
-				local firePart = createFirePart(blastCell.x, blastCell.y)
-				firePart.Parent = self._fireFolder
-				table.insert(fireParts, firePart)
+				self:_createFireAt(explosionContext, blastCell.x, blastCell.y)
 			end
 		end
 	end
 
-	self:_damagePlayersInFire(fireCells)
+	self:_damagePlayersInFire(explosionContext.fireCells)
 
 	task.delay(GameConfig.Bomb.FireLifetimeSeconds, function()
-		self:ClearFire(fireParts, restoreCells, fireGeneration)
+		self:ClearFire(explosionContext.fireParts, explosionContext.restoreCells, fireGeneration)
 	end)
+end
+
+function ExplosionService:_removeBurnablePickup(x: number, y: number, previousCellType: string)
+	if previousCellType == CellTypes.Powerup and self._powerupService then
+		self._powerupService:RemovePowerupAt(x, y)
+	end
+
+	if previousCellType == CellTypes.Curse and self._curseService then
+		self._curseService:RemoveCurseAt(x, y)
+	end
+end
+
+function ExplosionService:_destroyCellAt(x: number, y: number, previousCellType: string)
+	self._arenaService:SetCellType(x, y, CellTypes.Empty)
+
+	if previousCellType == CellTypes.SoftBlock then
+		self:_revealHiddenItemsAt(x, y)
+	end
+end
+
+function ExplosionService:_queueRestoreCell(restoreCells, x: number, y: number, previousCellType: string)
+	local restoreType = previousCellType
+	if DESTROYED_BY_FIRE[previousCellType] then
+		restoreType = CellTypes.Empty
+	end
+
+	table.insert(restoreCells, {
+		x = x,
+		y = y,
+		restoreType = restoreType,
+		destroyedSoftBlock = previousCellType == CellTypes.SoftBlock,
+	})
+end
+
+function ExplosionService:_createFireAt(explosionContext, x: number, y: number)
+	self._arenaService:SetCellType(x, y, CellTypes.Fire)
+
+	table.insert(explosionContext.fireCells, {
+		x = x,
+		y = y,
+		bounds = GridGeometry.GetFireBounds(x, y),
+	})
+
+	local firePart = createFirePart(x, y)
+	firePart.Parent = self._fireFolder
+	table.insert(explosionContext.fireParts, firePart)
 end
 
 function ExplosionService:ClearFire(fireParts, restoreCells, fireGeneration: number?)
@@ -248,13 +264,20 @@ function ExplosionService:ClearFire(fireParts, restoreCells, fireGeneration: num
 		local cell = self._arenaService:GetCell(restoreCell.x, restoreCell.y)
 		if cell and cell.type == CellTypes.Fire then
 			self._arenaService:SetCellType(restoreCell.x, restoreCell.y, restoreCell.restoreType)
-			if restoreCell.destroyedSoftBlock and self._powerupService then
-				self._powerupService:RevealHiddenItem(restoreCell.x, restoreCell.y)
-			end
-			if restoreCell.destroyedSoftBlock and self._curseService then
-				self._curseService:RevealHiddenItem(restoreCell.x, restoreCell.y)
+			if restoreCell.destroyedSoftBlock then
+				self:_revealHiddenItemsAt(restoreCell.x, restoreCell.y)
 			end
 		end
+	end
+end
+
+function ExplosionService:_revealHiddenItemsAt(x: number, y: number)
+	if self._powerupService then
+		self._powerupService:RevealHiddenItem(x, y)
+	end
+
+	if self._curseService then
+		self._curseService:RevealHiddenItem(x, y)
 	end
 end
 
