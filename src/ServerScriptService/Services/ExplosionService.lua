@@ -124,6 +124,7 @@ function ExplosionService:CalculateBlastCells(originX: number, originY: number, 
 			x = originX,
 			y = originY,
 			key = GridUtils.ToKey(originX, originY),
+			createsFire = true,
 			blocksFurtherBlast = false,
 		},
 	}
@@ -148,6 +149,7 @@ function ExplosionService:CalculateBlastCells(originX: number, originY: number, 
 				y = y,
 				key = GridUtils.ToKey(x, y),
 				previousCellType = cell.type,
+				createsFire = not blocksFurtherBlast,
 				blocksFurtherBlast = blocksFurtherBlast,
 			})
 
@@ -179,11 +181,6 @@ function ExplosionService:ApplyExplosion(blastCells)
 			local previousCellType = cell.type
 
 			if previousCellType ~= CellTypes.Bomb then
-				local restoreType = previousCellType
-				if DESTROYED_BY_FIRE[previousCellType] then
-					restoreType = CellTypes.Empty
-				end
-
 				if previousCellType == CellTypes.Powerup and self._powerupService then
 					self._powerupService:RemovePowerupAt(blastCell.x, blastCell.y)
 				end
@@ -192,22 +189,37 @@ function ExplosionService:ApplyExplosion(blastCells)
 					self._curseService:RemoveCurseAt(blastCell.x, blastCell.y)
 				end
 
-				table.insert(restoreCells, {
-					x = blastCell.x,
-					y = blastCell.y,
-					restoreType = restoreType,
-					destroyedSoftBlock = previousCellType == CellTypes.SoftBlock,
-				})
+				if DESTROYED_BY_FIRE[previousCellType] and not blastCell.createsFire then
+					self._arenaService:SetCellType(blastCell.x, blastCell.y, CellTypes.Empty)
+					if previousCellType == CellTypes.SoftBlock and self._powerupService then
+						self._powerupService:RevealHiddenItem(blastCell.x, blastCell.y)
+					end
+					if previousCellType == CellTypes.SoftBlock and self._curseService then
+						self._curseService:RevealHiddenItem(blastCell.x, blastCell.y)
+					end
+				elseif blastCell.createsFire then
+					local restoreType = previousCellType
+					if DESTROYED_BY_FIRE[previousCellType] then
+						restoreType = CellTypes.Empty
+					end
+
+					table.insert(restoreCells, {
+						x = blastCell.x,
+						y = blastCell.y,
+						restoreType = restoreType,
+						destroyedSoftBlock = previousCellType == CellTypes.SoftBlock,
+					})
+				end
 			end
 
-			if previousCellType ~= CellTypes.Bomb then
+			if previousCellType ~= CellTypes.Bomb and blastCell.createsFire then
 				self._arenaService:SetCellType(blastCell.x, blastCell.y, CellTypes.Fire)
-			end
 
-			fireKeys[blastCell.key] = true
-			local firePart = createFirePart(blastCell.x, blastCell.y)
-			firePart.Parent = self._fireFolder
-			table.insert(fireParts, firePart)
+				fireKeys[blastCell.key] = true
+				local firePart = createFirePart(blastCell.x, blastCell.y)
+				firePart.Parent = self._fireFolder
+				table.insert(fireParts, firePart)
+			end
 		end
 	end
 

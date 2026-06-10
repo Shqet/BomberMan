@@ -133,14 +133,14 @@ function RoundService:StartRound()
 		self._playerStateService:ResetForRound(player, spawnIndex)
 	end
 
-	self._roundStartedAt = os.clock()
-	self._roundEndsAt = self._roundStartedAt + GameConfig.Round.DurationSeconds
-	self:SetState(RoundStates.Playing)
-
 	for index, player in ipairs(players) do
 		local spawnIndex = ((index - 1) % #spawnCells) + 1
 		self:_spawnCharacterAt(player, spawnCells[spawnIndex])
 	end
+
+	self._roundStartedAt = os.clock()
+	self._roundEndsAt = self._roundStartedAt + GameConfig.Round.DurationSeconds
+	self:SetState(RoundStates.Playing)
 
 	task.delay(GameConfig.Round.DurationSeconds, function()
 		if token ~= self._roundToken or self._state ~= RoundStates.Playing then
@@ -225,7 +225,17 @@ end
 function RoundService:_spawnCharacterAt(player: Player, spawnCell)
 	player:LoadCharacter()
 
-	local character = player.Character or player.CharacterAdded:Wait()
+	local character = player.Character
+	local deadline = os.clock() + 5
+	while (not character or not character:FindFirstChild("HumanoidRootPart")) and os.clock() < deadline do
+		task.wait()
+		character = player.Character
+	end
+
+	if not character then
+		return
+	end
+
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
 		humanoid.JumpPower = 0
@@ -233,8 +243,10 @@ function RoundService:_spawnCharacterAt(player: Player, spawnCell)
 		humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
 	end
 
-	local pivot = self._arenaService:GetCellWorldCFrame(spawnCell.x, spawnCell.y) + Vector3.new(0, 4, 0)
-	character:PivotTo(pivot)
+	if character:FindFirstChild("HumanoidRootPart") then
+		local pivot = self._arenaService:GetCellWorldCFrame(spawnCell.x, spawnCell.y) + Vector3.new(0, 4, 0)
+		character:PivotTo(pivot)
+	end
 end
 
 function RoundService:_broadcastRoundState(result)
