@@ -23,6 +23,7 @@ function LobbyService:Start()
 
 	Players.PlayerAdded:Connect(function(player)
 		self._readyByPlayer[player] = false
+		self:_tryCancelCountdownForNewPlayer()
 		self:_broadcastLobbyState()
 	end)
 
@@ -129,6 +130,12 @@ end
 
 function LobbyService:_tryCancelCountdown()
 	if self._roundService:GetState() == RoundStates.Countdown and #Players:GetPlayers() < GameConfig.Lobby.MinimumPlayers then
+		self._roundService:CancelCountdown()
+	end
+end
+
+function LobbyService:_tryCancelCountdownForNewPlayer()
+	if self._roundService:GetState() == RoundStates.Countdown then
 		self._roundService:CancelCountdown()
 	end
 end

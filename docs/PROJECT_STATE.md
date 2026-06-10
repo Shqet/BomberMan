@@ -50,6 +50,7 @@ Client scripts:
 
 - The server remains authoritative for bombs, pickups, curses, monster damage, fire damage, and round outcomes.
 - `Waiting` is now a lobby state. Rounds start when at least `GameConfig.Lobby.MinimumPlayers` players are present and all current players are ready.
+- Clients that join after a round has started receive targeted round/player state sync and are marked out for the current round.
 - Client bomb placement sends intended grid cell to reduce latency feel; server accepts it only if near server-side player position and otherwise uses server validation.
 - Pickups are not client-authoritative. If responsiveness is needed, add client-side visual prediction only, then reconcile with server state.
 - Pickup prediction hides local pickup parts when the local alive player overlaps pickup bounds during `Playing`; if the server does not remove the pickup shortly after, the client restores it.

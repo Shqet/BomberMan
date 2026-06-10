@@ -14,6 +14,7 @@ RoundService._remoteService = nil
 RoundService._state = RoundStates.Waiting
 RoundService._roundStartedAt = nil
 RoundService._roundEndsAt = nil
+RoundService._latestResult = nil
 RoundService._roundToken = 0
 RoundService._roundStartingCallbacks = {}
 RoundService._arenaGeneratedCallbacks = {}
@@ -30,6 +31,22 @@ end
 
 function RoundService:Start()
 	self:SetState(RoundStates.Waiting)
+
+	Players.PlayerAdded:Connect(function(player)
+		task.defer(function()
+			if self._state == RoundStates.Playing or self._state == RoundStates.Finished then
+				self._playerStateService:SetAlive(player, false)
+			end
+
+			self:_sendRoundState(player, self._latestResult)
+		end)
+
+		task.delay(1, function()
+			if player.Parent == Players then
+				self:_sendRoundState(player, self._latestResult)
+			end
+		end)
+	end)
 
 	Players.PlayerRemoving:Connect(function()
 		task.defer(function()
@@ -64,6 +81,7 @@ end
 
 function RoundService:SetState(state: string, result)
 	self._state = state
+	self._latestResult = result
 	self:_broadcastRoundState(result)
 
 	for _, callback in ipairs(self._stateChangedCallbacks) do
@@ -209,11 +227,23 @@ function RoundService:_broadcastRoundState(result)
 		return
 	end
 
-	self._remoteService:FireAll("RoundStateChanged", {
+	self._remoteService:FireAll("RoundStateChanged", self:_getRoundStatePayload(result))
+end
+
+function RoundService:_sendRoundState(player: Player, result)
+	if not self._remoteService then
+		return
+	end
+
+	self._remoteService:FireClient(player, "RoundStateChanged", self:_getRoundStatePayload(result))
+end
+
+function RoundService:_getRoundStatePayload(result)
+	return {
 		state = self._state,
 		remainingSeconds = self:GetRemainingSeconds(),
 		result = result,
-	})
+	}
 end
 
 return RoundService
