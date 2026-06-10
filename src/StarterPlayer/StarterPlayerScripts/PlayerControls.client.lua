@@ -17,6 +17,7 @@ local controlsDisabledAt = nil
 local latestRoundState = RoundStates.Waiting
 local latestRemainingSeconds = 0
 local latestRoundReceivedAt = os.clock()
+local controlsDisabledUntil = 0
 
 local function disableJump(character)
 	local humanoid = character:WaitForChild("Humanoid")
@@ -60,14 +61,23 @@ RoundStateChanged.OnClientEvent:Connect(function(payload)
 	latestRoundState = if payload then payload.state else RoundStates.Waiting
 	latestRemainingSeconds = if payload then payload.remainingSeconds or 0 else 0
 	latestRoundReceivedAt = os.clock()
-	setControlsEnabled(true)
+
+	if latestRoundState == RoundStates.Countdown then
+		controlsDisabledUntil = os.clock() + GameConfig.Round.LoadingLeadSeconds
+	elseif latestRoundState == RoundStates.Playing then
+		controlsDisabledUntil = 0
+		setControlsEnabled(true)
+	end
 end)
 
 RunService.RenderStepped:Connect(function()
 	local remainingSeconds = math.max(0, latestRemainingSeconds - (os.clock() - latestRoundReceivedAt))
-	local shouldDisableControls = latestRoundState == RoundStates.Countdown
-		and remainingSeconds <= GameConfig.Round.LoadingLeadSeconds
-		and remainingSeconds > 0
+	local shouldDisableControls = os.clock() < controlsDisabledUntil
+		or (
+			latestRoundState == RoundStates.Countdown
+			and remainingSeconds <= GameConfig.Round.LoadingLeadSeconds
+			and remainingSeconds > 0
+		)
 
 	if shouldDisableControls and not controlsDisabledAt then
 		setControlsEnabled(false)

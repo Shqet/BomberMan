@@ -14,7 +14,7 @@ local GameConfig = {
 
 	Round = {
 		CountdownSeconds = 3,
-		LoadingLeadSeconds = 0.75,
+		LoadingLeadSeconds = 2,
 		MinimumLoadingSeconds = 0.25,
 		SpawnTimeoutSeconds = 3,
 		DurationSeconds = 180,

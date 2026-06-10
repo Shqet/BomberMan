@@ -20,6 +20,7 @@ local latestRound = {
 }
 local localCurseReceivedAt = nil
 local loadingStartedAt = nil
+local roundLoadingUntil = 0
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "BlastGridHud"
@@ -207,10 +208,7 @@ local function updateHud()
 	local roundState = latestRound.state
 	local resultText = getResultText()
 
-	local countdownRemaining = getRoundRemaining()
-	local shouldShowLoading = roundState == RoundStates.Countdown
-		and countdownRemaining <= GameConfig.Round.LoadingLeadSeconds
-		and countdownRemaining > 0
+	local shouldShowLoading = os.clock() < roundLoadingUntil
 
 	if shouldShowLoading then
 		loadingStartedAt = loadingStartedAt or os.clock()
@@ -265,6 +263,13 @@ RoundStateChanged.OnClientEvent:Connect(function(payload)
 		receivedAt = os.clock(),
 		result = payload.result,
 	}
+
+	if latestRound.state == RoundStates.Countdown then
+		roundLoadingUntil = os.clock() + GameConfig.Round.LoadingLeadSeconds
+	elseif latestRound.state == RoundStates.Playing then
+		roundLoadingUntil = 0
+	end
+
 	updateHud()
 end)
 
