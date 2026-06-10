@@ -32,6 +32,26 @@ local DESTROYED_BY_FIRE = {
 	[CellTypes.Curse] = true,
 }
 
+local function getFireBounds(x: number, y: number)
+	local cellSize = GameConfig.Grid.CellSize
+	local halfWidth = cellSize * GameConfig.Bomb.FireWidthScale / 2
+	local center = GridUtils.GridToWorld(x, y)
+
+	return {
+		minX = center.X - halfWidth,
+		maxX = center.X + halfWidth,
+		minZ = center.Z - halfWidth,
+		maxZ = center.Z + halfWidth,
+	}
+end
+
+local function pointInBounds(position: Vector3, bounds): boolean
+	return position.X >= bounds.minX
+		and position.X <= bounds.maxX
+		and position.Z >= bounds.minZ
+		and position.Z <= bounds.maxZ
+end
+
 local function getCharacterRoot(player: Player): BasePart?
 	local character = player.Character
 	if not character then
@@ -69,7 +89,7 @@ local function createFirePart(x: number, y: number)
 	firePart.Material = Enum.Material.Neon
 	firePart.Color = Color3.fromRGB(255, 98, 42)
 	firePart.Transparency = 0.15
-	firePart.Size = Vector3.new(cellSize * 0.9, 0.45, cellSize * 0.9)
+	firePart.Size = Vector3.new(cellSize * GameConfig.Bomb.FireWidthScale, 0.45, cellSize * GameConfig.Bomb.FireWidthScale)
 	firePart.Position = GridUtils.GridToWorld(x, y) + Vector3.new(0, 0.15, 0)
 	firePart:SetAttribute("GridX", x)
 	firePart:SetAttribute("GridY", y)
@@ -173,7 +193,7 @@ function ExplosionService:ApplyExplosion(blastCells)
 	local fireGeneration = self._fireGeneration
 	local fireParts = {}
 	local restoreCells = {}
-	local fireKeys = {}
+	local fireCells = {}
 
 	for _, blastCell in ipairs(blastCells) do
 		local cell = self._arenaService:GetCell(blastCell.x, blastCell.y)
@@ -215,7 +235,11 @@ function ExplosionService:ApplyExplosion(blastCells)
 			if previousCellType ~= CellTypes.Bomb and blastCell.createsFire then
 				self._arenaService:SetCellType(blastCell.x, blastCell.y, CellTypes.Fire)
 
-				fireKeys[blastCell.key] = true
+				table.insert(fireCells, {
+					x = blastCell.x,
+					y = blastCell.y,
+					bounds = getFireBounds(blastCell.x, blastCell.y),
+				})
 				local firePart = createFirePart(blastCell.x, blastCell.y)
 				firePart.Parent = self._fireFolder
 				table.insert(fireParts, firePart)
@@ -223,7 +247,7 @@ function ExplosionService:ApplyExplosion(blastCells)
 		end
 	end
 
-	self:_damagePlayersInFire(fireKeys)
+	self:_damagePlayersInFire(fireCells)
 
 	task.delay(GameConfig.Bomb.FireLifetimeSeconds, function()
 		self:ClearFire(fireParts, restoreCells, fireGeneration)
@@ -265,14 +289,13 @@ function ExplosionService:ClearAll()
 	end
 end
 
-function ExplosionService:_damagePlayersInFire(fireKeys)
+function ExplosionService:_damagePlayersInFire(fireCells)
 	for _, player in ipairs(Players:GetPlayers()) do
 		local state = self._playerStateService:GetState(player)
 		local rootPart = getCharacterRoot(player)
 
 		if state and state.isAlive and rootPart then
-			local x, y = GridUtils.WorldToGrid(rootPart.Position)
-			if fireKeys[GridUtils.ToKey(x, y)] then
+			if self:_positionTouchesFire(rootPart.Position, fireCells) then
 				self._playerStateService:SetAlive(player, false)
 				killCharacter(player)
 			end
@@ -280,6 +303,16 @@ function ExplosionService:_damagePlayersInFire(fireKeys)
 	end
 
 	self._roundService:CheckWinCondition()
+end
+
+function ExplosionService:_positionTouchesFire(position: Vector3, fireCells): boolean
+	for _, fireCell in ipairs(fireCells) do
+		if pointInBounds(position, fireCell.bounds) then
+			return true
+		end
+	end
+
+	return false
 end
 
 return ExplosionService

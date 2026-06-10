@@ -32,6 +32,7 @@ local GameConfig = {
 		FuseSeconds = 3,
 		FireLifetimeSeconds = 0.5,
 		ChainDetonationDelaySeconds = 0.15,
+		FireWidthScale = 0.45,
 	},
 
 	Powerups = {

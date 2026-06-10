@@ -36,6 +36,19 @@ local function boundsOverlap(left, right): boolean
 		and math.min(left.maxZ, right.maxZ) > math.max(left.minZ, right.minZ)
 end
 
+local function getFireBounds(x: number, y: number)
+	local cellSize = GameConfig.Grid.CellSize
+	local halfWidth = cellSize * GameConfig.Bomb.FireWidthScale / 2
+	local center = GridUtils.GridToWorld(x, y)
+
+	return {
+		minX = center.X - halfWidth,
+		maxX = center.X + halfWidth,
+		minZ = center.Z - halfWidth,
+		maxZ = center.Z + halfWidth,
+	}
+end
+
 local function killCharacter(player: Player)
 	local character = player.Character
 	if not character then
@@ -78,13 +91,29 @@ function ContactService:_updateFireContacts()
 		local state = self._playerStateService:GetState(player)
 		local bounds = getCharacterBounds(player)
 
-		if state and state.isAlive and bounds and self:_boundsTouchCellType(bounds, CellTypes.Fire) then
+		if state and state.isAlive and bounds and self:_boundsTouchFire(bounds) then
 			self._playerStateService:SetAlive(player, false)
 			killCharacter(player)
 		end
 	end
 
 	self._roundService:CheckWinCondition()
+end
+
+function ContactService:_boundsTouchFire(bounds): boolean
+	local minGridX, minGridY = GridUtils.WorldToGrid(Vector3.new(bounds.minX, 0, bounds.minZ))
+	local maxGridX, maxGridY = GridUtils.WorldToGrid(Vector3.new(bounds.maxX, 0, bounds.maxZ))
+
+	for y = math.min(minGridY, maxGridY), math.max(minGridY, maxGridY) do
+		for x = math.min(minGridX, maxGridX), math.max(minGridX, maxGridX) do
+			local cell = self._arenaService:GetCell(x, y)
+			if cell and cell.type == CellTypes.Fire and boundsOverlap(bounds, getFireBounds(x, y)) then
+				return true
+			end
+		end
+	end
+
+	return false
 end
 
 function ContactService:_boundsTouchCellType(bounds, cellType: string): boolean
