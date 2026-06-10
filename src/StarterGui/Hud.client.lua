@@ -10,6 +10,8 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local RoundStateChanged = Remotes:WaitForChild("RoundStateChanged")
 local PlayerStateChanged = Remotes:WaitForChild("PlayerStateChanged")
 local LobbyStateChanged = Remotes:WaitForChild("LobbyStateChanged")
+local RequestGameSnapshot = Remotes:WaitForChild("RequestGameSnapshot")
+local GameSnapshot = Remotes:WaitForChild("GameSnapshot")
 local SetLobbyReady = Remotes:WaitForChild("SetLobbyReady")
 
 local localPlayer = Players.LocalPlayer
@@ -311,23 +313,54 @@ local function updateHud()
 	updateCupRows()
 end
 
-RoundStateChanged.OnClientEvent:Connect(function(payload)
+local function applyRoundState(payload)
 	latestRound = {
 		state = payload.state or "Waiting",
 		remainingSeconds = payload.remainingSeconds or 0,
 		receivedAt = os.clock(),
 		result = payload.result,
 	}
-	updateHud()
-end)
+end
 
-PlayerStateChanged.OnClientEvent:Connect(function(userId, state)
+local function applyPlayerState(userId, state)
 	playerStates[userId] = state
 
 	if userId == localPlayer.UserId then
 		localCurseReceivedAt = if state and state.currentCurse then os.clock() else nil
 	end
+end
 
+local function applyGameSnapshot(snapshot)
+	if not snapshot then
+		return
+	end
+
+	if snapshot.round then
+		applyRoundState(snapshot.round)
+	end
+
+	if snapshot.lobby then
+		latestLobby = snapshot.lobby
+	end
+
+	if snapshot.playerStates then
+		table.clear(playerStates)
+
+		for userId, state in pairs(snapshot.playerStates) do
+			applyPlayerState(tonumber(userId) or userId, state)
+		end
+	end
+
+	updateHud()
+end
+
+RoundStateChanged.OnClientEvent:Connect(function(payload)
+	applyRoundState(payload or {})
+	updateHud()
+end)
+
+PlayerStateChanged.OnClientEvent:Connect(function(userId, state)
+	applyPlayerState(userId, state)
 	updateHud()
 end)
 
@@ -335,6 +368,8 @@ LobbyStateChanged.OnClientEvent:Connect(function(payload)
 	latestLobby = payload or latestLobby
 	updateHud()
 end)
+
+GameSnapshot.OnClientEvent:Connect(applyGameSnapshot)
 
 readyButton.Activated:Connect(function()
 	if latestRound.state ~= RoundStates.Waiting then
@@ -351,4 +386,5 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 RunService.RenderStepped:Connect(updateHud)
+RequestGameSnapshot:FireServer()
 updateHud()

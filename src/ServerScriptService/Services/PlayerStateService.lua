@@ -46,11 +46,6 @@ function PlayerStateService:Start()
 
 	Players.PlayerAdded:Connect(function(player)
 		self:InitPlayer(player)
-		task.delay(1, function()
-			if player.Parent == Players then
-				self:_sendAllPlayerStatesTo(player)
-			end
-		end)
 	end)
 
 	Players.PlayerRemoving:Connect(function(player)
@@ -96,6 +91,18 @@ function PlayerStateService:GetPublicState(player: Player)
 	end
 
 	return toPublicState(state)
+end
+
+function PlayerStateService:GetAllPublicStates()
+	local states = {}
+
+	for player in pairs(self._states) do
+		if player.Parent == Players then
+			states[tostring(player.UserId)] = self:GetPublicState(player)
+		end
+	end
+
+	return states
 end
 
 function PlayerStateService:GetAlivePlayers()
@@ -165,18 +172,6 @@ function PlayerStateService:_broadcastPlayerState(player: Player)
 	end
 
 	self._remoteService:FireAll("PlayerStateChanged", player.UserId, self:GetPublicState(player))
-end
-
-function PlayerStateService:_sendAllPlayerStatesTo(recipient: Player)
-	if not self._remoteService then
-		return
-	end
-
-	for player in pairs(self._states) do
-		if player.Parent == Players then
-			self._remoteService:FireClient(recipient, "PlayerStateChanged", player.UserId, self:GetPublicState(player))
-		end
-	end
 end
 
 return PlayerStateService

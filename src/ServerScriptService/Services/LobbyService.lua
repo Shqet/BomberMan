@@ -73,6 +73,10 @@ function LobbyService:ResetReady()
 	self:_broadcastLobbyState()
 end
 
+function LobbyService:GetSnapshot()
+	return self:_getLobbySnapshot()
+end
+
 function LobbyService:_getLobbySnapshot()
 	local players = Players:GetPlayers()
 	table.sort(players, function(left, right)

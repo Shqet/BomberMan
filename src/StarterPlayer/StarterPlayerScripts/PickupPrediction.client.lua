@@ -11,6 +11,8 @@ local RoundStates = require(Shared:WaitForChild("RoundStates"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local PlayerStateChanged = Remotes:WaitForChild("PlayerStateChanged")
 local RoundStateChanged = Remotes:WaitForChild("RoundStateChanged")
+local RequestGameSnapshot = Remotes:WaitForChild("RequestGameSnapshot")
+local GameSnapshot = Remotes:WaitForChild("GameSnapshot")
 
 local localPlayer = Players.LocalPlayer
 local latestRoundState = RoundStates.Waiting
@@ -144,13 +146,33 @@ local function updatePredictedPickups(playerBounds)
 	end
 end
 
-RoundStateChanged.OnClientEvent:Connect(function(payload)
+local function applyRoundState(payload)
 	latestRoundState = if payload then payload.state or RoundStates.Waiting else RoundStates.Waiting
-end)
+end
+
+local function applyLocalPlayerState(state)
+	latestLocalState = state
+end
+
+RoundStateChanged.OnClientEvent:Connect(applyRoundState)
 
 PlayerStateChanged.OnClientEvent:Connect(function(userId, state)
 	if userId == localPlayer.UserId then
-		latestLocalState = state
+		applyLocalPlayerState(state)
+	end
+end)
+
+GameSnapshot.OnClientEvent:Connect(function(snapshot)
+	if not snapshot then
+		return
+	end
+
+	if snapshot.round then
+		applyRoundState(snapshot.round)
+	end
+
+	if snapshot.playerStates then
+		applyLocalPlayerState(snapshot.playerStates[tostring(localPlayer.UserId)])
 	end
 end)
 
@@ -168,3 +190,5 @@ RunService.RenderStepped:Connect(function()
 	local playerBounds = GridGeometry.GetCharacterBounds(character)
 	updatePredictedPickups(playerBounds)
 end)
+
+RequestGameSnapshot:FireServer()

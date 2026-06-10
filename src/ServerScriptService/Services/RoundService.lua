@@ -39,14 +39,6 @@ function RoundService:Start()
 			if self._state == RoundStates.Playing or self._state == RoundStates.Finished then
 				self._playerStateService:SetAlive(player, false)
 			end
-
-			self:_sendRoundState(player, self._latestResult)
-		end)
-
-		task.delay(1, function()
-			if player.Parent == Players then
-				self:_sendRoundState(player, self._latestResult)
-			end
 		end)
 	end)
 
@@ -265,20 +257,16 @@ function RoundService:GetRemainingSeconds(): number
 	return math.max(0, math.ceil(self._roundEndsAt - os.clock()))
 end
 
+function RoundService:GetSnapshot()
+	return self:_getRoundStatePayload(self._latestResult)
+end
+
 function RoundService:_broadcastRoundState(result)
 	if not self._remoteService then
 		return
 	end
 
 	self._remoteService:FireAll("RoundStateChanged", self:_getRoundStatePayload(result))
-end
-
-function RoundService:_sendRoundState(player: Player, result)
-	if not self._remoteService then
-		return
-	end
-
-	self._remoteService:FireClient(player, "RoundStateChanged", self:_getRoundStatePayload(result))
 end
 
 function RoundService:_getRoundStatePayload(result)

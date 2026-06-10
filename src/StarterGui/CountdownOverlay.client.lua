@@ -8,6 +8,8 @@ local RoundStates = require(Shared:WaitForChild("RoundStates"))
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local RoundStateChanged = Remotes:WaitForChild("RoundStateChanged")
+local RequestGameSnapshot = Remotes:WaitForChild("RequestGameSnapshot")
+local GameSnapshot = Remotes:WaitForChild("GameSnapshot")
 
 local localPlayer = Players.LocalPlayer
 local countdownEndsAt = 0
@@ -57,7 +59,7 @@ local function updateOverlay()
 	overlay.Visible = shouldShowCountdown and not countdownTimedOut
 end
 
-RoundStateChanged.OnClientEvent:Connect(function(payload)
+local function applyRoundState(payload)
 	local roundState = if payload then payload.state else RoundStates.Waiting
 
 	if roundState == RoundStates.Countdown then
@@ -67,7 +69,16 @@ RoundStateChanged.OnClientEvent:Connect(function(payload)
 	end
 
 	updateOverlay()
+end
+
+RoundStateChanged.OnClientEvent:Connect(applyRoundState)
+
+GameSnapshot.OnClientEvent:Connect(function(snapshot)
+	if snapshot and snapshot.round then
+		applyRoundState(snapshot.round)
+	end
 end)
 
 RunService.RenderStepped:Connect(updateOverlay)
+RequestGameSnapshot:FireServer()
 updateOverlay()

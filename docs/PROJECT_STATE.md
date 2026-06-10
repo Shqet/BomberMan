@@ -37,6 +37,7 @@ Server services:
 - `MatchService`: cup awards and match winner.
 - `WorldVisualService`: lighting/shadow setup.
 - `RemoteService`: RemoteEvent creation/access.
+- `GameSnapshotService`: targeted `GameSnapshot` bootstrap containing round, lobby, and player states.
 
 Client scripts:
 
@@ -52,7 +53,8 @@ Client scripts:
 - `Waiting` is now a lobby state. Rounds start when at least `GameConfig.Lobby.MinimumPlayers` players are present and all current players are ready.
 - Round preparation now happens before `Countdown`; players are teleported and server-frozen, clients see 3-2-1, then `Playing` starts and movement is restored.
 - `Countdown`/`Playing` round state changes are rebroadcast shortly after transition to keep HUDs in sync through character loads.
-- Clients that join after a round has started receive targeted round/player state sync and are marked out for the current round.
+- Clients can request a targeted `GameSnapshot` and also receive one after joining; late round joiners are marked out for the current round.
+- `GameSnapshot` is the client bootstrap path. Live `RoundStateChanged`, `LobbyStateChanged`, and `PlayerStateChanged` events still carry incremental updates.
 - Spawn corners are assigned as player indexes `1 3 / 4 2` across the arena corners.
 - Client bomb placement sends intended grid cell to reduce latency feel; server accepts it only if near server-side player position and otherwise uses server validation.
 - Pickups are not client-authoritative. If responsiveness is needed, add client-side visual prediction only, then reconcile with server state.
@@ -81,8 +83,8 @@ Client scripts:
 ## Current User Feedback / Likely Next Work
 
 - Recent multiplayer/lobby issues were addressed with ready lobby, late-join sync, prepared countdown, and lobby HUD resync.
-- Best next refactor: replace delayed/duplicated state sync with an explicit client-requested `GameSnapshot` containing round, lobby, and all player states.
-- Next UI refactor candidate: split `Hud.client.lua` into lobby, round/status, stats, cups, and UI factory modules.
+- Best next refactor: split `Hud.client.lua` into lobby, round/status, stats, cups, and UI factory modules.
+- Continue reducing duplicated client snapshot application code if more client scripts start consuming bootstrap state.
 - Continue tuning collision/hitbox feel based on Studio playtests.
 
 ## Known Risk Areas

@@ -10,6 +10,8 @@ local RoundStates = require(Shared:WaitForChild("RoundStates"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local RoundStateChanged = Remotes:WaitForChild("RoundStateChanged")
 local PlayerStateChanged = Remotes:WaitForChild("PlayerStateChanged")
+local RequestGameSnapshot = Remotes:WaitForChild("RequestGameSnapshot")
+local GameSnapshot = Remotes:WaitForChild("GameSnapshot")
 
 local localPlayer = Players.LocalPlayer
 local playerModule = require(localPlayer:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule"))
@@ -59,7 +61,7 @@ if localPlayer.Character then
 end
 
 localPlayer.CharacterAdded:Connect(disableJump)
-RoundStateChanged.OnClientEvent:Connect(function(payload)
+local function applyRoundState(payload)
 	latestRoundState = if payload then payload.state else RoundStates.Waiting
 	latestRemainingSeconds = if payload then payload.remainingSeconds or 0 else 0
 	latestRoundReceivedAt = os.clock()
@@ -70,11 +72,31 @@ RoundStateChanged.OnClientEvent:Connect(function(payload)
 		controlsDisabledUntil = 0
 		setControlsEnabled(true)
 	end
-end)
+end
+
+local function applyLocalPlayerState(state)
+	latestLocalState = state
+end
+
+RoundStateChanged.OnClientEvent:Connect(applyRoundState)
 
 PlayerStateChanged.OnClientEvent:Connect(function(userId, state)
 	if userId == localPlayer.UserId then
-		latestLocalState = state
+		applyLocalPlayerState(state)
+	end
+end)
+
+GameSnapshot.OnClientEvent:Connect(function(snapshot)
+	if not snapshot then
+		return
+	end
+
+	if snapshot.round then
+		applyRoundState(snapshot.round)
+	end
+
+	if snapshot.playerStates then
+		applyLocalPlayerState(snapshot.playerStates[tostring(localPlayer.UserId)])
 	end
 end)
 
@@ -99,3 +121,4 @@ RunService.RenderStepped:Connect(function()
 end)
 
 RunService:BindToRenderStep("BlastGridTopDownCamera", Enum.RenderPriority.Camera.Value + 1, updateCamera)
+RequestGameSnapshot:FireServer()
