@@ -6,6 +6,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CellTypes = require(Shared.CellTypes)
 local CurseTypes = require(Shared.CurseTypes)
 local GameConfig = require(Shared.GameConfig)
+local GridGeometry = require(Shared.GridGeometry)
 local GridUtils = require(Shared.GridUtils)
 
 local CurseService = {}
@@ -26,20 +27,6 @@ local CURSE_ORDER = {
 }
 
 local CURSE_COLOR = Color3.fromRGB(145, 91, 187)
-
-local function getCharacterPosition(player: Player): Vector3?
-	local character = player.Character
-	if not character then
-		return nil
-	end
-
-	local rootPart = character:FindFirstChild("HumanoidRootPart")
-	if not rootPart or not rootPart:IsA("BasePart") then
-		return nil
-	end
-
-	return rootPart.Position
-end
 
 local function getHumanoid(player: Player): Humanoid?
 	local character = player.Character
@@ -110,7 +97,7 @@ function CurseService:Start()
 		while true do
 			self:_updatePickups()
 			self:_updateActiveCurses()
-			task.wait(0.1)
+			task.wait(0.05)
 		end
 	end)
 end
@@ -216,6 +203,7 @@ function CurseService:_spawnCurse(curseType: string, x: number, y: number)
 		x = x,
 		y = y,
 		key = key,
+		bounds = GridGeometry.GetCellBounds(x, y, GameConfig.Curses.PickupBoundsScale),
 		part = createCursePart(curseType, x, y),
 	}
 	self._cursesByKey[key].part.Parent = self._cursesFolder
@@ -233,13 +221,14 @@ function CurseService:_updatePickups()
 
 	for _, player in ipairs(Players:GetPlayers()) do
 		local state = self._playerStateService:GetState(player)
-		local position = getCharacterPosition(player)
+		local bounds = GridGeometry.GetPlayerBounds(player)
 
-		if state and state.isAlive and position then
-			local x, y = GridUtils.WorldToGrid(position)
-			local curse = self._cursesByKey[GridUtils.ToKey(x, y)]
-			if curse then
-				self:_pickupCurse(player, curse)
+		if state and state.isAlive and bounds then
+			for _, curse in pairs(table.clone(self._cursesByKey)) do
+				if GridGeometry.BoundsOverlap(bounds, curse.bounds) then
+					self:_pickupCurse(player, curse)
+					break
+				end
 			end
 		end
 	end

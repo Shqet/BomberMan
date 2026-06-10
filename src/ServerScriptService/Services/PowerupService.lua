@@ -5,6 +5,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CellTypes = require(Shared.CellTypes)
 local GameConfig = require(Shared.GameConfig)
+local GridGeometry = require(Shared.GridGeometry)
 local GridUtils = require(Shared.GridUtils)
 local PowerupTypes = require(Shared.PowerupTypes)
 
@@ -20,20 +21,6 @@ local POWERUP_COLORS = {
 	[PowerupTypes.Bomb] = Color3.fromRGB(64, 111, 255),
 	[PowerupTypes.Fire] = Color3.fromRGB(255, 126, 46),
 }
-
-local function getCharacterPosition(player: Player): Vector3?
-	local character = player.Character
-	if not character then
-		return nil
-	end
-
-	local rootPart = character:FindFirstChild("HumanoidRootPart")
-	if not rootPart or not rootPart:IsA("BasePart") then
-		return nil
-	end
-
-	return rootPart.Position
-end
 
 local function createPowerupPart(powerupType: string, x: number, y: number)
 	local cellSize = GameConfig.Grid.CellSize
@@ -74,7 +61,7 @@ function PowerupService:Start()
 	task.spawn(function()
 		while true do
 			self:_updatePickups()
-			task.wait(0.1)
+			task.wait(0.05)
 		end
 	end)
 end
@@ -160,6 +147,7 @@ function PowerupService:_spawnPowerup(powerupType: string, x: number, y: number)
 		x = x,
 		y = y,
 		key = key,
+		bounds = GridGeometry.GetCellBounds(x, y, GameConfig.Powerups.PickupBoundsScale),
 		part = createPowerupPart(powerupType, x, y),
 	}
 	self._powerupsByKey[key].part.Parent = self._powerupsFolder
@@ -182,13 +170,14 @@ function PowerupService:_updatePickups()
 
 	for _, player in ipairs(Players:GetPlayers()) do
 		local state = self._playerStateService:GetState(player)
-		local position = getCharacterPosition(player)
+		local bounds = GridGeometry.GetPlayerBounds(player)
 
-		if state and state.isAlive and position then
-			local x, y = GridUtils.WorldToGrid(position)
-			local powerup = self._powerupsByKey[GridUtils.ToKey(x, y)]
-			if powerup then
-				self:_pickupPowerup(player, powerup)
+		if state and state.isAlive and bounds then
+			for _, powerup in pairs(table.clone(self._powerupsByKey)) do
+				if GridGeometry.BoundsOverlap(bounds, powerup.bounds) then
+					self:_pickupPowerup(player, powerup)
+					break
+				end
 			end
 		end
 	end

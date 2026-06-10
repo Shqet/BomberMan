@@ -6,6 +6,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CellTypes = require(Shared.CellTypes)
 local GameConfig = require(Shared.GameConfig)
+local GridGeometry = require(Shared.GridGeometry)
 local GridUtils = require(Shared.GridUtils)
 local MonsterTypes = require(Shared.MonsterTypes)
 
@@ -34,7 +35,7 @@ local function getMonsterWorldPosition(x: number, y: number): Vector3
 	return GridUtils.GridToWorld(x, y) + Vector3.new(0, GameConfig.Grid.CellSize * 0.45, 0)
 end
 
-local function getCharacterPosition(player: Player): Vector3?
+local function getCharacterRootPosition(player: Player): Vector3?
 	local character = player.Character
 	if not character then
 		return nil
@@ -169,6 +170,7 @@ function MonsterService:_spawnMonster(monsterType: string)
 		moveToY = spawnCell.y,
 		moveStartedAt = 0,
 		moveDuration = 0,
+		bounds = GridGeometry.GetCellBounds(spawnCell.x, spawnCell.y, GameConfig.Monsters.HitboxScale),
 		part = createMonsterPart(monsterType, spawnCell.x, spawnCell.y),
 	}
 
@@ -260,11 +262,13 @@ function MonsterService:_updateMonsterVisuals(now: number)
 			monster.visualX = monster.moveFromX + (monster.moveToX - monster.moveFromX) * alpha
 			monster.visualY = monster.moveFromY + (monster.moveToY - monster.moveFromY) * alpha
 			monster.part.Position = getMonsterWorldPosition(monster.visualX, monster.visualY)
+			monster.bounds = GridGeometry.GetCellBounds(monster.visualX, monster.visualY, GameConfig.Monsters.HitboxScale)
 
 			if alpha >= 1 then
 				monster.moveDuration = 0
 				monster.visualX = monster.moveToX
 				monster.visualY = monster.moveToY
+				monster.bounds = GridGeometry.GetCellBounds(monster.visualX, monster.visualY, GameConfig.Monsters.HitboxScale)
 			end
 		end
 	end
@@ -336,11 +340,10 @@ end
 function MonsterService:_damagePlayersTouchingMonster(monster)
 	for _, player in ipairs(Players:GetPlayers()) do
 		local state = self._playerStateService:GetState(player)
-		local position = getCharacterPosition(player)
+		local rootPosition = getCharacterRootPosition(player)
 
-		if state and state.isAlive and position then
-			local playerX, playerY = GridUtils.WorldToGrid(position)
-			if playerX == monster.x and playerY == monster.y then
+		if state and state.isAlive and rootPosition then
+			if GridGeometry.PointInBounds(rootPosition, monster.bounds) then
 				self._playerStateService:SetAlive(player, false)
 				killCharacter(player)
 				self._roundService:CheckWinCondition()

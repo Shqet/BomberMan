@@ -38,10 +38,12 @@ local GameConfig = {
 	Powerups = {
 		BombCount = 10,
 		FireCount = 10,
+		PickupBoundsScale = 0.55,
 	},
 
 	Curses = {
 		HiddenCount = 8,
+		PickupBoundsScale = 0.55,
 		DurationSeconds = 15,
 		InfectionCooldownSeconds = 0.5,
 		TurboSpeedMultiplier = 2,
@@ -56,6 +58,7 @@ local GameConfig = {
 		BlueMoveIntervalSeconds = 0.675,
 		YellowRandomTurnChance = 0.2,
 		BlueRandomTurnChance = 0.65,
+		HitboxScale = 0.62,
 	},
 
 	Match = {
