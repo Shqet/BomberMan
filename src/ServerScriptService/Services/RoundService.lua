@@ -76,8 +76,17 @@ function RoundService:StartCountdown()
 
 	self:SetState(RoundStates.Countdown)
 
-	task.delay(GameConfig.Round.CountdownSeconds, function()
+	local loadingLeadSeconds = math.min(GameConfig.Round.CountdownSeconds, GameConfig.Round.LoadingLeadSeconds)
+	task.delay(GameConfig.Round.CountdownSeconds - loadingLeadSeconds, function()
 		if token ~= self._roundToken or self._state ~= RoundStates.Countdown then
+			return
+		end
+
+		self:SetState(RoundStates.Loading)
+	end)
+
+	task.delay(GameConfig.Round.CountdownSeconds, function()
+		if token ~= self._roundToken or (self._state ~= RoundStates.Countdown and self._state ~= RoundStates.Loading) then
 			return
 		end
 
@@ -98,8 +107,12 @@ function RoundService:StartRound()
 	self._roundPlayerCount = #players
 	self._roundStartedAt = nil
 	self._roundEndsAt = nil
-	self:SetState(RoundStates.Loading)
-	task.wait(0.15)
+
+	if self._state ~= RoundStates.Loading then
+		self:SetState(RoundStates.Loading)
+	end
+
+	task.wait(GameConfig.Round.MinimumLoadingSeconds)
 
 	local spawnCells = self._arenaService:GetSpawnCells()
 
