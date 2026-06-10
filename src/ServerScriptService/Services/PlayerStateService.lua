@@ -139,6 +139,14 @@ function PlayerStateService:AddFirePower(player: Player, amount: number)
 	self:_broadcastPlayerState(player)
 end
 
+function PlayerStateService:AddCups(player: Player, amount: number): number
+	local state = assert(self._states[player], "Player state must exist before awarding cups")
+	state.cups += amount
+	self:_broadcastPlayerState(player)
+
+	return state.cups
+end
+
 function PlayerStateService:SetCurse(player: Player, curseType: string?, expiresAt: number?)
 	local state = assert(self._states[player], "Player state must exist before applying curses")
 	state.currentCurse = curseType
