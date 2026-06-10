@@ -17,6 +17,7 @@ MonsterService._playerStateService = nil
 MonsterService._roundService = nil
 MonsterService._monsters = {}
 MonsterService._monstersFolder = nil
+MonsterService._playerSpawnCells = {}
 MonsterService._random = Random.new()
 
 local DIRECTIONS = {
@@ -122,6 +123,7 @@ function MonsterService:ClearAll()
 	end
 
 	self._monsters = {}
+	self._playerSpawnCells = {}
 
 	if self._monstersFolder then
 		for _, child in ipairs(self._monstersFolder:GetChildren()) do
@@ -130,8 +132,11 @@ function MonsterService:ClearAll()
 	end
 end
 
-function MonsterService:SpawnForRound()
-	local playerCount = #Players:GetPlayers()
+function MonsterService:SpawnForRound(roundPlayers)
+	roundPlayers = roundPlayers or Players:GetPlayers()
+	self._playerSpawnCells = self:_getPlayerSpawnCells(roundPlayers)
+
+	local playerCount = #roundPlayers
 	local missingPlayers = math.max(0, GameConfig.Player.MaxPlayers - playerCount)
 	local yellowCount = missingPlayers * GameConfig.Monsters.YellowPerMissingPlayer
 
@@ -185,7 +190,11 @@ function MonsterService:_getNextSpawnCell(monsterType: string)
 		for x = GameConfig.Grid.Width, 1, -1 do
 			local cell = self._arenaService:GetCell(x, y)
 			local canSpawnOnCell = cell and (cell.type == CellTypes.Empty or cell.type == CellTypes.Spawn)
-			if canSpawnOnCell and self:_canMonsterEnterCell(monsterType, x, y) and not cell.spawnIndex then
+			if canSpawnOnCell
+				and self:_canMonsterEnterCell(monsterType, x, y)
+				and not cell.spawnIndex
+				and self:_isFarEnoughFromPlayerSpawns(x, y)
+			then
 				table.insert(candidates, cell)
 			end
 		end
@@ -198,6 +207,32 @@ function MonsterService:_getNextSpawnCell(monsterType: string)
 	end
 
 	return nil
+end
+
+function MonsterService:_getPlayerSpawnCells(roundPlayers)
+	local spawnCells = self._arenaService:GetSpawnCells()
+	local playerSpawnCells = {}
+
+	for index in ipairs(roundPlayers) do
+		local spawnIndex = ((index - 1) % #spawnCells) + 1
+		local spawnCell = spawnCells[spawnIndex]
+		if spawnCell then
+			table.insert(playerSpawnCells, spawnCell)
+		end
+	end
+
+	return playerSpawnCells
+end
+
+function MonsterService:_isFarEnoughFromPlayerSpawns(x: number, y: number): boolean
+	for _, spawnCell in ipairs(self._playerSpawnCells) do
+		local distance = math.abs(x - spawnCell.x) + math.abs(y - spawnCell.y)
+		if distance < GameConfig.Monsters.MinimumSpawnDistanceFromPlayers then
+			return false
+		end
+	end
+
+	return true
 end
 
 function MonsterService:_updateMonsters()

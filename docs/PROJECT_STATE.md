@@ -60,6 +60,7 @@ Client scripts:
 - Explosion stops before blockers visually: soft blocks, powerups, curses, and bombs are affected, but their cell does not become fire.
 - Pickups revealed from soft blocks are immune to pickup-burning only for the same bomb chain that revealed them, so a chain cannot reveal and immediately burn the same bonus/skull.
 - Pickups use small central bounds: `Powerups.PickupBoundsScale = 0.42`, `Curses.PickupBoundsScale = 0.42`.
+- Monsters do not spawn within `GameConfig.Monsters.MinimumSpawnDistanceFromPlayers` grid distance of current round player spawn cells.
 - Monster damage uses visible monster position and `HumanoidRootPart` inside monster hitbox, not same-cell checks.
 
 ## Recent Relevant Commits

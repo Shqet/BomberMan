@@ -142,7 +142,7 @@ function RoundService:StartRound()
 	self._arenaService:GenerateArena()
 
 	for _, callback in ipairs(self._arenaGeneratedCallbacks) do
-		callback()
+		callback(players)
 	end
 
 	self._arenaService:BuildArena()
