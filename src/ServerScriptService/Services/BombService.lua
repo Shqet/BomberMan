@@ -145,8 +145,8 @@ function BombService:Start()
 
 	self._bombsFolder = bombsFolder
 
-	self._remoteService:GetEvent("RequestPlaceBomb").OnServerEvent:Connect(function(player)
-		self:RequestPlaceBomb(player)
+	self._remoteService:GetEvent("RequestPlaceBomb").OnServerEvent:Connect(function(player, requestedX, requestedY)
+		self:RequestPlaceBomb(player, false, requestedX, requestedY)
 	end)
 
 	task.spawn(function()
@@ -157,8 +157,8 @@ function BombService:Start()
 	end)
 end
 
-function BombService:RequestPlaceBomb(player: Player, suppressWarning: boolean?)
-	local canPlace, reason, x, y = self:CanPlaceBomb(player)
+function BombService:RequestPlaceBomb(player: Player, suppressWarning: boolean?, requestedX: number?, requestedY: number?)
+	local canPlace, reason, x, y = self:CanPlaceBomb(player, requestedX, requestedY)
 	if not canPlace then
 		if not suppressWarning then
 			warn(`Bomb rejected for {player.Name}: {reason}`)
@@ -169,7 +169,7 @@ function BombService:RequestPlaceBomb(player: Player, suppressWarning: boolean?)
 	return true, self:PlaceBomb(player, x, y)
 end
 
-function BombService:CanPlaceBomb(player: Player): (boolean, string?, number?, number?)
+function BombService:CanPlaceBomb(player: Player, requestedX: number?, requestedY: number?): (boolean, string?, number?, number?)
 	if not self._roundService:IsPlaying() then
 		return false, "RoundNotPlaying"
 	end
@@ -194,6 +194,16 @@ function BombService:CanPlaceBomb(player: Player): (boolean, string?, number?, n
 	local x, y = getCharacterDominantGridCell(player)
 	if not x or not y then
 		return false, "MissingCharacter"
+	end
+
+	if typeof(requestedX) == "number" and typeof(requestedY) == "number" then
+		requestedX = math.floor(requestedX)
+		requestedY = math.floor(requestedY)
+
+		if math.abs(requestedX - x) <= 1 and math.abs(requestedY - y) <= 1 then
+			x = requestedX
+			y = requestedY
+		end
 	end
 
 	if not self._arenaService:IsInsideGrid(x, y) then

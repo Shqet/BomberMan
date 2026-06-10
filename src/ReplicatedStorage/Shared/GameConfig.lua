@@ -52,7 +52,7 @@ local GameConfig = {
 		BlueCloudCount = 2,
 		YellowPerMissingPlayer = 2,
 		YellowMoveIntervalSeconds = 1.3,
-		BlueMoveIntervalSeconds = 0.45,
+		BlueMoveIntervalSeconds = 0.675,
 		YellowRandomTurnChance = 0.2,
 		BlueRandomTurnChance = 0.65,
 	},
