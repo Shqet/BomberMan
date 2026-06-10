@@ -108,18 +108,22 @@ function ExplosionService:Start()
 	self._fireFolder = fireFolder
 end
 
-function ExplosionService:ExplodeBomb(bomb)
+function ExplosionService:ExplodeBomb(bomb, chainContext)
 	if not self._bombService then
 		return
 	end
 
-	local blastCells = self:CalculateBlastCells(bomb.x, bomb.y, bomb.firePower)
+	chainContext = chainContext or {
+		revealedPickupKeys = {},
+	}
+
+	local blastCells = self:CalculateBlastCells(bomb.x, bomb.y, bomb.firePower, chainContext)
 
 	self._bombService:RemoveBomb(bomb)
-	self:ApplyExplosion(blastCells)
+	self:ApplyExplosion(blastCells, chainContext)
 end
 
-function ExplosionService:CalculateBlastCells(originX: number, originY: number, firePower: number)
+function ExplosionService:CalculateBlastCells(originX: number, originY: number, firePower: number, chainContext)
 	local blastCells = {
 		{
 			x = originX,
@@ -157,7 +161,7 @@ function ExplosionService:CalculateBlastCells(originX: number, originY: number, 
 			if cell.type == CellTypes.Bomb then
 				local chainedBomb = self._bombService:GetBombAt(x, y)
 				if chainedBomb then
-					self._bombService:DetonateBomb(chainedBomb, GameConfig.Bomb.ChainDetonationDelaySeconds)
+					self._bombService:DetonateBomb(chainedBomb, GameConfig.Bomb.ChainDetonationDelaySeconds, chainContext)
 				end
 			end
 
@@ -170,9 +174,9 @@ function ExplosionService:CalculateBlastCells(originX: number, originY: number, 
 	return blastCells
 end
 
-function ExplosionService:ApplyExplosion(blastCells)
+function ExplosionService:ApplyExplosion(blastCells, chainContext)
 	local fireGeneration = self._fireGeneration
-	local explosionContext = {
+	local fireContext = {
 		fireParts = {},
 		restoreCells = {},
 		fireCells = {},
@@ -184,25 +188,39 @@ function ExplosionService:ApplyExplosion(blastCells)
 			local previousCellType = cell.type
 
 			if previousCellType ~= CellTypes.Bomb then
-				self:_removeBurnablePickup(blastCell.x, blastCell.y, previousCellType)
-				if DESTROYED_BY_FIRE[previousCellType] and not blastCell.createsFire then
-					self:_destroyCellAt(blastCell.x, blastCell.y, previousCellType)
+				local isPickupImmune = self:_isPickupImmuneInChain(blastCell.x, blastCell.y, previousCellType, chainContext)
+				if not isPickupImmune then
+					self:_removeBurnablePickup(blastCell.x, blastCell.y, previousCellType)
+				end
+
+				if DESTROYED_BY_FIRE[previousCellType] and not blastCell.createsFire and not isPickupImmune then
+					self:_destroyCellAt(blastCell.x, blastCell.y, previousCellType, chainContext)
 				elseif blastCell.createsFire then
-					self:_queueRestoreCell(explosionContext.restoreCells, blastCell.x, blastCell.y, previousCellType)
+					self:_queueRestoreCell(fireContext.restoreCells, blastCell.x, blastCell.y, previousCellType)
 				end
 			end
 
 			if previousCellType ~= CellTypes.Bomb and blastCell.createsFire then
-				self:_createFireAt(explosionContext, blastCell.x, blastCell.y)
+				self:_createFireAt(fireContext, blastCell.x, blastCell.y)
 			end
 		end
 	end
 
-	self:_damagePlayersInFire(explosionContext.fireCells)
+	self:_damagePlayersInFire(fireContext.fireCells)
 
 	task.delay(GameConfig.Bomb.FireLifetimeSeconds, function()
-		self:ClearFire(explosionContext.fireParts, explosionContext.restoreCells, fireGeneration)
+		self:ClearFire(fireContext.fireParts, fireContext.restoreCells, fireGeneration, chainContext)
 	end)
+end
+
+function ExplosionService:_isPickupImmuneInChain(x: number, y: number, previousCellType: string, chainContext): boolean
+	if previousCellType ~= CellTypes.Powerup and previousCellType ~= CellTypes.Curse then
+		return false
+	end
+
+	return chainContext
+		and chainContext.revealedPickupKeys
+		and chainContext.revealedPickupKeys[GridUtils.ToKey(x, y)] == true
 end
 
 function ExplosionService:_removeBurnablePickup(x: number, y: number, previousCellType: string)
@@ -215,11 +233,11 @@ function ExplosionService:_removeBurnablePickup(x: number, y: number, previousCe
 	end
 end
 
-function ExplosionService:_destroyCellAt(x: number, y: number, previousCellType: string)
+function ExplosionService:_destroyCellAt(x: number, y: number, previousCellType: string, chainContext)
 	self._arenaService:SetCellType(x, y, CellTypes.Empty)
 
 	if previousCellType == CellTypes.SoftBlock then
-		self:_revealHiddenItemsAt(x, y)
+		self:_revealHiddenItemsAt(x, y, chainContext)
 	end
 end
 
@@ -251,7 +269,7 @@ function ExplosionService:_createFireAt(explosionContext, x: number, y: number)
 	table.insert(explosionContext.fireParts, firePart)
 end
 
-function ExplosionService:ClearFire(fireParts, restoreCells, fireGeneration: number?)
+function ExplosionService:ClearFire(fireParts, restoreCells, fireGeneration: number?, chainContext)
 	for _, firePart in ipairs(fireParts) do
 		firePart:Destroy()
 	end
@@ -265,13 +283,21 @@ function ExplosionService:ClearFire(fireParts, restoreCells, fireGeneration: num
 		if cell and cell.type == CellTypes.Fire then
 			self._arenaService:SetCellType(restoreCell.x, restoreCell.y, restoreCell.restoreType)
 			if restoreCell.destroyedSoftBlock then
-				self:_revealHiddenItemsAt(restoreCell.x, restoreCell.y)
+				self:_revealHiddenItemsAt(restoreCell.x, restoreCell.y, chainContext)
 			end
 		end
 	end
 end
 
-function ExplosionService:_revealHiddenItemsAt(x: number, y: number)
+function ExplosionService:_revealHiddenItemsAt(x: number, y: number, chainContext)
+	local cell = self._arenaService:GetCell(x, y)
+	if chainContext and chainContext.revealedPickupKeys and cell and cell.hiddenItem then
+		local kind = cell.hiddenItem.kind
+		if kind == "Powerup" or kind == "Curse" then
+			chainContext.revealedPickupKeys[GridUtils.ToKey(x, y)] = true
+		end
+	end
+
 	if self._powerupService then
 		self._powerupService:RevealHiddenItem(x, y)
 	end

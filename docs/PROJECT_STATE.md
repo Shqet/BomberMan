@@ -54,6 +54,7 @@ Client scripts:
 - `Loading` is not a `RoundState`. Loading overlay is client-timed from countdown events to avoid state-machine lockups.
 - Fire no longer fills an entire cell. `GameConfig.Bomb.FireWidthScale = 0.45`, and both instant explosion damage and ongoing contact use narrow fire bounds.
 - Explosion stops before blockers visually: soft blocks, powerups, curses, and bombs are affected, but their cell does not become fire.
+- Pickups revealed from soft blocks are immune to pickup-burning only for the same bomb chain that revealed them, so a chain cannot reveal and immediately burn the same bonus/skull.
 - Pickups use small central bounds: `Powerups.PickupBoundsScale = 0.42`, `Curses.PickupBoundsScale = 0.42`.
 - Monster damage uses visible monster position and `HumanoidRootPart` inside monster hitbox, not same-cell checks.
 

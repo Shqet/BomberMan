@@ -201,7 +201,7 @@ function BombService:PlaceBomb(player: Player, x: number, y: number)
 	return bomb
 end
 
-function BombService:DetonateBomb(bomb, delaySeconds: number?)
+function BombService:DetonateBomb(bomb, delaySeconds: number?, chainContext)
 	if bomb.state ~= BombStates.Ticking then
 		return
 	end
@@ -219,7 +219,7 @@ function BombService:DetonateBomb(bomb, delaySeconds: number?)
 		bomb.state = BombStates.Exploding
 
 		if self._explosionService then
-			self._explosionService:ExplodeBomb(bomb)
+			self._explosionService:ExplodeBomb(bomb, chainContext)
 		else
 			bomb.state = BombStates.Exploded
 			self:RemoveBomb(bomb)
