@@ -67,18 +67,22 @@ Client scripts:
 
 ## Recent Relevant Commits
 
-- `7efa60e` Reduce pickup contact bounds.
-- `90b1c0d` Tighten pickup and monster contact checks.
-- `a345793` Refactor explosion application flow.
-- `97af82c` Extract loading overlay client script.
-- `73fd173` Extract shared grid geometry helpers.
-- `798b090` Narrow explosion fire hitboxes.
-- `e8da851` Improve bomb placement responsiveness.
+- `c675f13` Keep lobby HUD synced with round start.
+- `f27f48b` Refactor countdown overlay and freeze handling.
+- `5b02560` Prepare rounds before countdown.
+- `cda770c` Keep monsters away from player spawns.
+- `a3a46fa` Reorder corner spawns.
+- `cd7c67c` Sync late joining clients.
+- `c67d15b` Add ready lobby flow.
+- `0df84ac` Tune curse speed multipliers.
+- `dcd2ca7` Protect revealed pickups during bomb chains.
+- `29fe965` Add client pickup prediction.
 
 ## Current User Feedback / Likely Next Work
 
-- Client-side pickup prediction has been added for responsiveness while keeping server authority.
-- Lobby ready UI and explicit round start flow have been added; test with Studio multi-client mode.
+- Recent multiplayer/lobby issues were addressed with ready lobby, late-join sync, prepared countdown, and lobby HUD resync.
+- Best next refactor: replace delayed/duplicated state sync with an explicit client-requested `GameSnapshot` containing round, lobby, and all player states.
+- Next UI refactor candidate: split `Hud.client.lua` into lobby, round/status, stats, cups, and UI factory modules.
 - Continue tuning collision/hitbox feel based on Studio playtests.
 
 ## Known Risk Areas
