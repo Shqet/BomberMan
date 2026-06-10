@@ -45,6 +45,14 @@ local GameConfig = {
 		DiarrheaBombIntervalSeconds = 0.6,
 	},
 
+	Monsters = {
+		BlueCloudCount = 2,
+		YellowPerMissingPlayer = 2,
+		YellowMoveIntervalSeconds = 0.65,
+		BlueMoveIntervalSeconds = 0.45,
+		RandomTurnChance = 0.2,
+	},
+
 	Match = {
 		CupsToWin = 15,
 	},
