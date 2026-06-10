@@ -16,6 +16,7 @@ local GameConfig = {
 		CountdownSeconds = 3,
 		LoadingLeadSeconds = 0.75,
 		MinimumLoadingSeconds = 0.25,
+		SpawnTimeoutSeconds = 3,
 		DurationSeconds = 180,
 		ResultDelaySeconds = 5,
 	},

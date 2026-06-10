@@ -133,10 +133,7 @@ function RoundService:StartRound()
 		self._playerStateService:ResetForRound(player, spawnIndex)
 	end
 
-	for index, player in ipairs(players) do
-		local spawnIndex = ((index - 1) % #spawnCells) + 1
-		self:_spawnCharacterAt(player, spawnCells[spawnIndex])
-	end
+	self:_spawnCharactersForRound(players, spawnCells)
 
 	self._roundStartedAt = os.clock()
 	self._roundEndsAt = self._roundStartedAt + GameConfig.Round.DurationSeconds
@@ -222,11 +219,28 @@ function RoundService:_tryStartCountdown()
 	end
 end
 
+function RoundService:_spawnCharactersForRound(players, spawnCells)
+	local remainingSpawns = #players
+	local deadline = os.clock() + GameConfig.Round.SpawnTimeoutSeconds
+
+	for index, player in ipairs(players) do
+		local spawnIndex = ((index - 1) % #spawnCells) + 1
+		task.spawn(function()
+			self:_spawnCharacterAt(player, spawnCells[spawnIndex])
+			remainingSpawns -= 1
+		end)
+	end
+
+	while remainingSpawns > 0 and os.clock() < deadline do
+		task.wait()
+	end
+end
+
 function RoundService:_spawnCharacterAt(player: Player, spawnCell)
 	player:LoadCharacter()
 
 	local character = player.Character
-	local deadline = os.clock() + 5
+	local deadline = os.clock() + GameConfig.Round.SpawnTimeoutSeconds
 	while (not character or not character:FindFirstChild("HumanoidRootPart")) and os.clock() < deadline do
 		task.wait()
 		character = player.Character
