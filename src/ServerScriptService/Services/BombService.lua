@@ -25,18 +25,46 @@ local PLACEABLE_BOMB_CELLS = {
 	[CellTypes.Fire] = true,
 }
 
-local function getCharacterPosition(player: Player): Vector3?
+local function getCharacterDominantGridCell(player: Player): (number?, number?)
 	local character = player.Character
 	if not character then
-		return nil
+		return nil, nil
 	end
 
-	local rootPart = character:FindFirstChild("HumanoidRootPart")
-	if not rootPart or not rootPart:IsA("BasePart") then
-		return nil
+	local pivot, size = character:GetBoundingBox()
+	local halfSize = size / 2
+	local minX = pivot.Position.X - halfSize.X
+	local maxX = pivot.Position.X + halfSize.X
+	local minZ = pivot.Position.Z - halfSize.Z
+	local maxZ = pivot.Position.Z + halfSize.Z
+	local centerX, centerY = GridUtils.WorldToGrid(pivot.Position)
+	local bestX = centerX
+	local bestY = centerY
+	local bestArea = -math.huge
+
+	for y = centerY - 1, centerY + 1 do
+		for x = centerX - 1, centerX + 1 do
+			if GridUtils.IsInsideGrid(x, y) then
+				local cellCenter = GridUtils.GridToWorld(x, y)
+				local cellHalfSize = GameConfig.Grid.CellSize / 2
+				local cellMinX = cellCenter.X - cellHalfSize
+				local cellMaxX = cellCenter.X + cellHalfSize
+				local cellMinZ = cellCenter.Z - cellHalfSize
+				local cellMaxZ = cellCenter.Z + cellHalfSize
+				local overlapX = math.max(0, math.min(maxX, cellMaxX) - math.max(minX, cellMinX))
+				local overlapZ = math.max(0, math.min(maxZ, cellMaxZ) - math.max(minZ, cellMinZ))
+				local area = overlapX * overlapZ
+
+				if area > bestArea then
+					bestArea = area
+					bestX = x
+					bestY = y
+				end
+			end
+		end
 	end
 
-	return rootPart.Position
+	return bestX, bestY
 end
 
 local function createBombPart(x: number, y: number)
@@ -138,12 +166,11 @@ function BombService:CanPlaceBomb(player: Player): (boolean, string?, number?, n
 		return false, "BombLimitReached"
 	end
 
-	local position = getCharacterPosition(player)
-	if not position then
+	local x, y = getCharacterDominantGridCell(player)
+	if not x or not y then
 		return false, "MissingCharacter"
 	end
 
-	local x, y = GridUtils.WorldToGrid(position)
 	if not self._arenaService:IsInsideGrid(x, y) then
 		return false, "OutsideArena"
 	end
@@ -265,9 +292,8 @@ function BombService:_getPlayersInCell(x: number, y: number)
 	local passAllowedPlayers = {}
 
 	for _, player in ipairs(Players:GetPlayers()) do
-		local position = getCharacterPosition(player)
-		if position then
-			local playerX, playerY = GridUtils.WorldToGrid(position)
+		local playerX, playerY = getCharacterDominantGridCell(player)
+		if playerX and playerY then
 			if playerX == x and playerY == y then
 				passAllowedPlayers[player] = true
 			end
@@ -280,11 +306,10 @@ end
 function BombService:_updateBombPassAllowedPlayers()
 	for _, bomb in pairs(self._bombsByKey) do
 		for player in pairs(table.clone(bomb.passAllowedPlayers)) do
-			local position = getCharacterPosition(player)
-			if not position then
+			local playerX, playerY = getCharacterDominantGridCell(player)
+			if not playerX or not playerY then
 				bomb.passAllowedPlayers[player] = nil
 			else
-				local playerX, playerY = GridUtils.WorldToGrid(position)
 				if playerX ~= bomb.x or playerY ~= bomb.y then
 					bomb.passAllowedPlayers[player] = nil
 				end
