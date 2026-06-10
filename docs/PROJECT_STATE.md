@@ -40,6 +40,7 @@ Server services:
 Client scripts:
 
 - `BombInput.client.lua`: sends desired bomb cell from client at key press time; server validates.
+- `PickupPrediction.client.lua`: visual-only local pickup prediction for powerups/skulls with rollback.
 - `PlayerControls.client.lua`: top-down camera, no jumping, temporary control lock during local loading overlay.
 - `Hud.client.lua`: timer, player stats, curse, cups.
 - `LoadingOverlay.client.lua`: local timed loading overlay; no server `Loading` round state.
@@ -49,6 +50,7 @@ Client scripts:
 - The server remains authoritative for bombs, pickups, curses, monster damage, fire damage, and round outcomes.
 - Client bomb placement sends intended grid cell to reduce latency feel; server accepts it only if near server-side player position and otherwise uses server validation.
 - Pickups are not client-authoritative. If responsiveness is needed, add client-side visual prediction only, then reconcile with server state.
+- Pickup prediction hides local pickup parts when the local alive player overlaps pickup bounds during `Playing`; if the server does not remove the pickup shortly after, the client restores it.
 - `Loading` is not a `RoundState`. Loading overlay is client-timed from countdown events to avoid state-machine lockups.
 - Fire no longer fills an entire cell. `GameConfig.Bomb.FireWidthScale = 0.45`, and both instant explosion damage and ongoing contact use narrow fire bounds.
 - Explosion stops before blockers visually: soft blocks, powerups, curses, and bombs are affected, but their cell does not become fire.
@@ -67,11 +69,7 @@ Client scripts:
 
 ## Current User Feedback / Likely Next Work
 
-- User wants client-side prediction for pickup responsiveness, but server must remain authoritative.
-- Implement safe pickup prediction as visual-only:
-  - hide or fade pickup locally when the local player touches its pickup bounds;
-  - server still confirms actual pickup through existing state/cell updates;
-  - restore local visual if server does not confirm after a short timeout.
+- Client-side pickup prediction has been added for responsiveness while keeping server authority.
 - Continue tuning collision/hitbox feel based on Studio playtests.
 
 ## Known Risk Areas
