@@ -7,6 +7,7 @@ local BombStates = require(Shared.BombStates)
 local CellTypes = require(Shared.CellTypes)
 local CurseTypes = require(Shared.CurseTypes)
 local GameConfig = require(Shared.GameConfig)
+local GridGeometry = require(Shared.GridGeometry)
 local GridUtils = require(Shared.GridUtils)
 
 local BombService = {}
@@ -25,69 +26,9 @@ local PLACEABLE_BOMB_CELLS = {
 	[CellTypes.Fire] = true,
 }
 
-local function getCharacterDominantGridCell(player: Player): (number?, number?)
-	local character = player.Character
-	if not character then
-		return nil, nil
-	end
-
-	local pivot, size = character:GetBoundingBox()
-	local halfSize = size / 2
-	local minX = pivot.Position.X - halfSize.X
-	local maxX = pivot.Position.X + halfSize.X
-	local minZ = pivot.Position.Z - halfSize.Z
-	local maxZ = pivot.Position.Z + halfSize.Z
-	local centerX, centerY = GridUtils.WorldToGrid(pivot.Position)
-	local bestX = centerX
-	local bestY = centerY
-	local bestArea = -math.huge
-
-	for y = centerY - 1, centerY + 1 do
-		for x = centerX - 1, centerX + 1 do
-			if GridUtils.IsInsideGrid(x, y) then
-				local cellCenter = GridUtils.GridToWorld(x, y)
-				local cellHalfSize = GameConfig.Grid.CellSize / 2
-				local cellMinX = cellCenter.X - cellHalfSize
-				local cellMaxX = cellCenter.X + cellHalfSize
-				local cellMinZ = cellCenter.Z - cellHalfSize
-				local cellMaxZ = cellCenter.Z + cellHalfSize
-				local overlapX = math.max(0, math.min(maxX, cellMaxX) - math.max(minX, cellMinX))
-				local overlapZ = math.max(0, math.min(maxZ, cellMaxZ) - math.max(minZ, cellMinZ))
-				local area = overlapX * overlapZ
-
-				if area > bestArea then
-					bestArea = area
-					bestX = x
-					bestY = y
-				end
-			end
-		end
-	end
-
-	return bestX, bestY
-end
-
 local function characterOverlapsGridCell(player: Player, x: number, y: number): boolean
-	local character = player.Character
-	if not character then
-		return false
-	end
-
-	local pivot, size = character:GetBoundingBox()
-	local halfSize = size / 2
-	local minX = pivot.Position.X - halfSize.X
-	local maxX = pivot.Position.X + halfSize.X
-	local minZ = pivot.Position.Z - halfSize.Z
-	local maxZ = pivot.Position.Z + halfSize.Z
-	local cellCenter = GridUtils.GridToWorld(x, y)
-	local cellHalfSize = GameConfig.Grid.CellSize / 2
-	local cellMinX = cellCenter.X - cellHalfSize
-	local cellMaxX = cellCenter.X + cellHalfSize
-	local cellMinZ = cellCenter.Z - cellHalfSize
-	local cellMaxZ = cellCenter.Z + cellHalfSize
-
-	return math.min(maxX, cellMaxX) > math.max(minX, cellMinX)
-		and math.min(maxZ, cellMaxZ) > math.max(minZ, cellMinZ)
+	local bounds = GridGeometry.GetPlayerBounds(player)
+	return bounds ~= nil and GridGeometry.BoundsOverlapGridCell(bounds, x, y)
 end
 
 local function createBombPart(x: number, y: number)
@@ -191,7 +132,7 @@ function BombService:CanPlaceBomb(player: Player, requestedX: number?, requested
 		return false, "BombLimitReached"
 	end
 
-	local x, y = getCharacterDominantGridCell(player)
+	local x, y = GridGeometry.GetPlayerDominantGridCell(player)
 	if not x or not y then
 		return false, "MissingCharacter"
 	end

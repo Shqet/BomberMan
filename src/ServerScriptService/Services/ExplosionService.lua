@@ -5,6 +5,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CellTypes = require(Shared.CellTypes)
 local GameConfig = require(Shared.GameConfig)
+local GridGeometry = require(Shared.GridGeometry)
 local GridUtils = require(Shared.GridUtils)
 
 local ExplosionService = {}
@@ -31,26 +32,6 @@ local DESTROYED_BY_FIRE = {
 	[CellTypes.Powerup] = true,
 	[CellTypes.Curse] = true,
 }
-
-local function getFireBounds(x: number, y: number)
-	local cellSize = GameConfig.Grid.CellSize
-	local halfWidth = cellSize * GameConfig.Bomb.FireWidthScale / 2
-	local center = GridUtils.GridToWorld(x, y)
-
-	return {
-		minX = center.X - halfWidth,
-		maxX = center.X + halfWidth,
-		minZ = center.Z - halfWidth,
-		maxZ = center.Z + halfWidth,
-	}
-end
-
-local function pointInBounds(position: Vector3, bounds): boolean
-	return position.X >= bounds.minX
-		and position.X <= bounds.maxX
-		and position.Z >= bounds.minZ
-		and position.Z <= bounds.maxZ
-end
 
 local function getCharacterRoot(player: Player): BasePart?
 	local character = player.Character
@@ -238,7 +219,7 @@ function ExplosionService:ApplyExplosion(blastCells)
 				table.insert(fireCells, {
 					x = blastCell.x,
 					y = blastCell.y,
-					bounds = getFireBounds(blastCell.x, blastCell.y),
+					bounds = GridGeometry.GetFireBounds(blastCell.x, blastCell.y),
 				})
 				local firePart = createFirePart(blastCell.x, blastCell.y)
 				firePart.Parent = self._fireFolder
@@ -307,7 +288,7 @@ end
 
 function ExplosionService:_positionTouchesFire(position: Vector3, fireCells): boolean
 	for _, fireCell in ipairs(fireCells) do
-		if pointInBounds(position, fireCell.bounds) then
+		if GridGeometry.PointInBounds(position, fireCell.bounds) then
 			return true
 		end
 	end

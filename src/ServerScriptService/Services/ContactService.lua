@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CellTypes = require(Shared.CellTypes)
 local GameConfig = require(Shared.GameConfig)
+local GridGeometry = require(Shared.GridGeometry)
 local GridUtils = require(Shared.GridUtils)
 
 local ContactService = {}
@@ -15,38 +16,7 @@ ContactService._curseService = nil
 ContactService._lastCurseInfectionAt = {}
 
 local function getCharacterBounds(player: Player)
-	local character = player.Character
-	if not character then
-		return nil
-	end
-
-	local pivot, size = character:GetBoundingBox()
-	local halfSize = size / 2
-
-	return {
-		minX = pivot.Position.X - halfSize.X,
-		maxX = pivot.Position.X + halfSize.X,
-		minZ = pivot.Position.Z - halfSize.Z,
-		maxZ = pivot.Position.Z + halfSize.Z,
-	}
-end
-
-local function boundsOverlap(left, right): boolean
-	return math.min(left.maxX, right.maxX) > math.max(left.minX, right.minX)
-		and math.min(left.maxZ, right.maxZ) > math.max(left.minZ, right.minZ)
-end
-
-local function getFireBounds(x: number, y: number)
-	local cellSize = GameConfig.Grid.CellSize
-	local halfWidth = cellSize * GameConfig.Bomb.FireWidthScale / 2
-	local center = GridUtils.GridToWorld(x, y)
-
-	return {
-		minX = center.X - halfWidth,
-		maxX = center.X + halfWidth,
-		minZ = center.Z - halfWidth,
-		maxZ = center.Z + halfWidth,
-	}
+	return GridGeometry.GetPlayerBounds(player)
 end
 
 local function killCharacter(player: Player)
@@ -107,7 +77,7 @@ function ContactService:_boundsTouchFire(bounds): boolean
 	for y = math.min(minGridY, maxGridY), math.max(minGridY, maxGridY) do
 		for x = math.min(minGridX, maxGridX), math.max(minGridX, maxGridX) do
 			local cell = self._arenaService:GetCell(x, y)
-			if cell and cell.type == CellTypes.Fire and boundsOverlap(bounds, getFireBounds(x, y)) then
+			if cell and cell.type == CellTypes.Fire and GridGeometry.BoundsOverlap(bounds, GridGeometry.GetFireBounds(x, y)) then
 				return true
 			end
 		end
@@ -124,16 +94,7 @@ function ContactService:_boundsTouchCellType(bounds, cellType: string): boolean
 		for x = math.min(minGridX, maxGridX), math.max(minGridX, maxGridX) do
 			local cell = self._arenaService:GetCell(x, y)
 			if cell and cell.type == cellType then
-				local cellCenter = GridUtils.GridToWorld(x, y)
-				local cellHalfSize = GameConfig.Grid.CellSize / 2
-				local cellBounds = {
-					minX = cellCenter.X - cellHalfSize,
-					maxX = cellCenter.X + cellHalfSize,
-					minZ = cellCenter.Z - cellHalfSize,
-					maxZ = cellCenter.Z + cellHalfSize,
-				}
-
-				if boundsOverlap(bounds, cellBounds) then
+				if GridGeometry.BoundsOverlapGridCell(bounds, x, y) then
 					return true
 				end
 			end
@@ -179,7 +140,7 @@ function ContactService:_tryInfectPlayer(sourcePlayer: Player, sourceState, sour
 	end
 
 	local targetBounds = getCharacterBounds(targetPlayer)
-	if not targetBounds or not boundsOverlap(sourceBounds, targetBounds) then
+	if not targetBounds or not GridGeometry.BoundsOverlap(sourceBounds, targetBounds) then
 		return
 	end
 
