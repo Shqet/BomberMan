@@ -11,6 +11,7 @@ local ArenaService = {}
 ArenaService._grid = {}
 ArenaService._spawnCells = {}
 ArenaService._arenaFolder = nil
+ArenaService._cellPartsByKey = {}
 
 local CELL_COLORS = {
 	[CellTypes.Empty] = Color3.fromRGB(44, 137, 70),
@@ -84,6 +85,13 @@ local function createCellPart(cell)
 	return part
 end
 
+local function shouldPlaceSoftBlock(x: number, y: number): boolean
+	local seed = x * 73856093 + y * 19349663
+	local value = Random.new(seed):NextNumber()
+
+	return value <= GameConfig.Grid.SoftBlockFillChance
+end
+
 local function createPerimeterWallPart(x: number, y: number)
 	local cellSize = GameConfig.Grid.CellSize
 	local wallHeight = GameConfig.Grid.WallHeight
@@ -107,6 +115,7 @@ end
 
 function ArenaService:GenerateArena()
 	self._grid = {}
+	self._cellPartsByKey = {}
 	self._spawnCells = {
 		{ x = 1, y = 1 },
 		{ x = GameConfig.Grid.Width, y = 1 },
@@ -120,6 +129,14 @@ function ArenaService:GenerateArena()
 
 			if isInternalPillarCell(x, y) then
 				cellType = CellTypes.SolidWall
+			end
+
+			if isSpawnSafeCell(x, y) then
+				cellType = CellTypes.Empty
+			end
+
+			if cellType == CellTypes.Empty and shouldPlaceSoftBlock(x, y) then
+				cellType = CellTypes.SoftBlock
 			end
 
 			if isSpawnSafeCell(x, y) then
@@ -152,6 +169,7 @@ function ArenaService:BuildArena()
 	if self._arenaFolder then
 		self._arenaFolder:Destroy()
 	end
+	self._cellPartsByKey = {}
 
 	local arenaFolder = Instance.new("Folder")
 	arenaFolder.Name = "Arena"
@@ -159,12 +177,26 @@ function ArenaService:BuildArena()
 	self._arenaFolder = arenaFolder
 
 	for _, cell in pairs(self._grid) do
-		createCellPart(cell).Parent = arenaFolder
+		self:_buildCellPart(cell)
 	end
 
 	self:_buildPerimeterWalls(arenaFolder)
 
 	return arenaFolder
+end
+
+function ArenaService:_buildCellPart(cell)
+	local key = GridUtils.ToKey(cell.x, cell.y)
+	local existingPart = self._cellPartsByKey[key]
+	if existingPart then
+		existingPart:Destroy()
+	end
+
+	local part = createCellPart(cell)
+	part.Parent = self._arenaFolder
+	self._cellPartsByKey[key] = part
+
+	return part
 end
 
 function ArenaService:_buildPerimeterWalls(arenaFolder)
@@ -192,6 +224,10 @@ function ArenaService:SetCellType(x: number, y: number, cellType: string)
 	assert(cell ~= nil, `Cell is outside the grid: {x}, {y}`)
 
 	cell.type = cellType
+	if self._arenaFolder then
+		self:_buildCellPart(cell)
+	end
+
 	return cell
 end
 

@@ -5,6 +5,7 @@ local GameConfig = {
 		CellSize = 4,
 		Origin = Vector3.new(0, 0, 0),
 		WallHeight = 4,
+		SoftBlockFillChance = 0.72,
 	},
 
 	Camera = {

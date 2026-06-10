@@ -174,12 +174,15 @@ function ExplosionService:ApplyExplosion(blastCells)
 					restoreType = CellTypes.Empty
 				end
 
-				self._arenaService:SetCellType(blastCell.x, blastCell.y, CellTypes.Fire)
 				table.insert(restoreCells, {
 					x = blastCell.x,
 					y = blastCell.y,
 					restoreType = restoreType,
 				})
+			end
+
+			if previousCellType ~= CellTypes.Bomb then
+				self._arenaService:SetCellType(blastCell.x, blastCell.y, CellTypes.Fire)
 			end
 
 			fireKeys[blastCell.key] = true
