@@ -2,10 +2,13 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local CellTypes = require(Shared.CellTypes)
 local GameConfig = require(Shared.GameConfig)
+local GridUtils = require(Shared.GridUtils)
 
 local ContactService = {}
 
+ContactService._arenaService = nil
 ContactService._playerStateService = nil
 ContactService._roundService = nil
 ContactService._curseService = nil
@@ -33,7 +36,20 @@ local function boundsOverlap(left, right): boolean
 		and math.min(left.maxZ, right.maxZ) > math.max(left.minZ, right.minZ)
 end
 
-function ContactService:Init(playerStateService, roundService, curseService)
+local function killCharacter(player: Player)
+	local character = player.Character
+	if not character then
+		return
+	end
+
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.Health = 0
+	end
+end
+
+function ContactService:Init(arenaService, playerStateService, roundService, curseService)
+	self._arenaService = arenaService
 	self._playerStateService = playerStateService
 	self._roundService = roundService
 	self._curseService = curseService
@@ -42,6 +58,7 @@ end
 function ContactService:Start()
 	task.spawn(function()
 		while true do
+			self:_updateFireContacts()
 			self:_updateCurseInfections()
 			task.wait(0.1)
 		end
@@ -50,6 +67,51 @@ end
 
 function ContactService:ClearAll()
 	self._lastCurseInfectionAt = {}
+end
+
+function ContactService:_updateFireContacts()
+	if not self._roundService:IsPlaying() then
+		return
+	end
+
+	for _, player in ipairs(Players:GetPlayers()) do
+		local state = self._playerStateService:GetState(player)
+		local bounds = getCharacterBounds(player)
+
+		if state and state.isAlive and bounds and self:_boundsTouchCellType(bounds, CellTypes.Fire) then
+			self._playerStateService:SetAlive(player, false)
+			killCharacter(player)
+		end
+	end
+
+	self._roundService:CheckWinCondition()
+end
+
+function ContactService:_boundsTouchCellType(bounds, cellType: string): boolean
+	local minGridX, minGridY = GridUtils.WorldToGrid(Vector3.new(bounds.minX, 0, bounds.minZ))
+	local maxGridX, maxGridY = GridUtils.WorldToGrid(Vector3.new(bounds.maxX, 0, bounds.maxZ))
+
+	for y = math.min(minGridY, maxGridY), math.max(minGridY, maxGridY) do
+		for x = math.min(minGridX, maxGridX), math.max(minGridX, maxGridX) do
+			local cell = self._arenaService:GetCell(x, y)
+			if cell and cell.type == cellType then
+				local cellCenter = GridUtils.GridToWorld(x, y)
+				local cellHalfSize = GameConfig.Grid.CellSize / 2
+				local cellBounds = {
+					minX = cellCenter.X - cellHalfSize,
+					maxX = cellCenter.X + cellHalfSize,
+					minZ = cellCenter.Z - cellHalfSize,
+					maxZ = cellCenter.Z + cellHalfSize,
+				}
+
+				if boundsOverlap(bounds, cellBounds) then
+					return true
+				end
+			end
+		end
+	end
+
+	return false
 end
 
 function ContactService:_updateCurseInfections()
