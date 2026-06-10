@@ -8,7 +8,7 @@ Implemented foundation:
 
 - Rojo-style source tree.
 - Shared configuration modules.
-- Basic 13x9 arena generation.
+- Basic 13x11 arena generation.
 - Corner spawn cells.
 - External indestructible walls.
 - Internal indestructible pillar pattern.

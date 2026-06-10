@@ -5,7 +5,7 @@
 Build a Roblox multiplayer arena prototype inspired by Dyna/Bomberman:
 
 - Up to 4 players.
-- 13x9 grid arena.
+- 13x11 grid arena.
 - Corner spawns.
 - Server-authoritative bombs.
 - Cross-shaped explosions.
@@ -74,13 +74,13 @@ MonsterTypes
 
 Result: the repository has a clean Roblox/Luau project structure.
 
-## Stage 1: ArenaService And 13x9 Map
+## Stage 1: ArenaService And 13x11 Map
 
 Goal: produce the first visible arena.
 
 Implement:
 
-- 13x9 logical grid.
+- 13x11 logical grid.
 - External `SolidWall` border.
 - Internal `SolidWall` blocks every other cell.
 - Corner spawn cells.
@@ -461,7 +461,7 @@ README should highlight:
 ```text
 Implemented:
 - server-authoritative bomb placement
-- 13x9 grid arena generation
+- 13x11 grid arena generation
 - destructible blocks
 - chain detonation with 0.15s delay
 - temporary bomb pass-through for players standing on the bomb cell
@@ -477,7 +477,7 @@ Implemented:
 
 Includes:
 
-- 13x9 map.
+- 13x11 map.
 - External walls.
 - Internal indestructible blocks.
 - Corner spawns.
@@ -543,7 +543,7 @@ These are useful, but should not block Minimum B:
 
 ```text
 1. GameConfig / GridUtils / project structure
-2. ArenaService: 13x9 map
+2. ArenaService: 13x11 map
 3. PlayerStateService
 4. RoundService
 5. RequestPlaceBomb RemoteEvent
