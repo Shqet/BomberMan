@@ -19,8 +19,6 @@ local latestRound = {
 	result = nil,
 }
 local localCurseReceivedAt = nil
-local loadingStartedAt = nil
-local roundLoadingUntil = 0
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "BlastGridHud"
@@ -111,30 +109,6 @@ local cupsTitle = createLabel("Title", cupsPanel, 15, true)
 cupsTitle.Text = "Cups"
 local cupRows = {}
 
-local loadingOverlay = Instance.new("Frame")
-loadingOverlay.Name = "LoadingOverlay"
-loadingOverlay.BackgroundColor3 = Color3.fromRGB(10, 12, 15)
-loadingOverlay.BorderSizePixel = 0
-loadingOverlay.Size = UDim2.fromScale(1, 1)
-loadingOverlay.Visible = false
-loadingOverlay.ZIndex = 100
-loadingOverlay.Parent = root
-
-local loadingLabel = Instance.new("TextLabel")
-loadingLabel.Name = "Label"
-loadingLabel.AnchorPoint = Vector2.new(0.5, 0.5)
-loadingLabel.BackgroundTransparency = 1
-loadingLabel.Font = Enum.Font.GothamBold
-loadingLabel.Position = UDim2.fromScale(0.5, 0.5)
-loadingLabel.Size = UDim2.new(0, 320, 0, 48)
-loadingLabel.Text = "Loading..."
-loadingLabel.TextColor3 = Color3.fromRGB(245, 247, 250)
-loadingLabel.TextSize = 24
-loadingLabel.TextXAlignment = Enum.TextXAlignment.Center
-loadingLabel.TextYAlignment = Enum.TextYAlignment.Center
-loadingLabel.ZIndex = 101
-loadingLabel.Parent = loadingOverlay
-
 local function formatSeconds(seconds: number): string
 	seconds = math.max(0, math.floor(seconds))
 	local minutes = math.floor(seconds / 60)
@@ -208,17 +182,6 @@ local function updateHud()
 	local roundState = latestRound.state
 	local resultText = getResultText()
 
-	local shouldShowLoading = os.clock() < roundLoadingUntil
-
-	if shouldShowLoading then
-		loadingStartedAt = loadingStartedAt or os.clock()
-	elseif loadingStartedAt then
-		loadingStartedAt = nil
-	end
-
-	local loadingTimedOut = loadingStartedAt ~= nil and os.clock() - loadingStartedAt > 6
-	loadingOverlay.Visible = shouldShowLoading and not loadingTimedOut
-
 	if resultText then
 		statusLabel.Text = resultText
 	else
@@ -263,13 +226,6 @@ RoundStateChanged.OnClientEvent:Connect(function(payload)
 		receivedAt = os.clock(),
 		result = payload.result,
 	}
-
-	if latestRound.state == RoundStates.Countdown then
-		roundLoadingUntil = os.clock() + GameConfig.Round.LoadingLeadSeconds
-	elseif latestRound.state == RoundStates.Playing then
-		roundLoadingUntil = 0
-	end
-
 	updateHud()
 end)
 
