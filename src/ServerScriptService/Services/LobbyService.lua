@@ -129,13 +129,15 @@ function LobbyService:_tryStartCountdown()
 end
 
 function LobbyService:_tryCancelCountdown()
-	if self._roundService:GetState() == RoundStates.Countdown and #Players:GetPlayers() < GameConfig.Lobby.MinimumPlayers then
+	if (self._roundService:GetState() == RoundStates.Countdown or self._roundService:IsPreparingRound())
+		and #Players:GetPlayers() < GameConfig.Lobby.MinimumPlayers
+	then
 		self._roundService:CancelCountdown()
 	end
 end
 
 function LobbyService:_tryCancelCountdownForNewPlayer()
-	if self._roundService:GetState() == RoundStates.Countdown then
+	if self._roundService:GetState() == RoundStates.Countdown or self._roundService:IsPreparingRound() then
 		self._roundService:CancelCountdown()
 	end
 end

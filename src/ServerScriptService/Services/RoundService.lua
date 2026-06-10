@@ -14,13 +14,24 @@ RoundService._remoteService = nil
 RoundService._state = RoundStates.Waiting
 RoundService._roundStartedAt = nil
 RoundService._roundEndsAt = nil
+RoundService._countdownEndsAt = nil
 RoundService._latestResult = nil
+RoundService._isPreparingRound = false
 RoundService._roundToken = 0
 RoundService._roundStartingCallbacks = {}
 RoundService._arenaGeneratedCallbacks = {}
 RoundService._roundFinishedCallbacks = {}
 RoundService._stateChangedCallbacks = {}
 RoundService._roundPlayerCount = 0
+
+local function getHumanoid(player: Player): Humanoid?
+	local character = player.Character
+	if not character then
+		return nil
+	end
+
+	return character:FindFirstChildOfClass("Humanoid")
+end
 
 function RoundService:Init(arenaService, playerStateService, spawnService, remoteService)
 	self._arenaService = arenaService
@@ -63,6 +74,10 @@ function RoundService:IsPlaying(): boolean
 	return self._state == RoundStates.Playing
 end
 
+function RoundService:IsPreparingRound(): boolean
+	return self._isPreparingRound
+end
+
 function RoundService:OnRoundStarting(callback)
 	table.insert(self._roundStartingCallbacks, callback)
 end
@@ -90,13 +105,29 @@ function RoundService:SetState(state: string, result)
 end
 
 function RoundService:StartCountdown()
-	if self._state ~= RoundStates.Waiting then
+	if self._state ~= RoundStates.Waiting or self._isPreparingRound then
 		return
 	end
 
 	self._roundToken += 1
 	local token = self._roundToken
+	self._isPreparingRound = true
 
+	local players = Players:GetPlayers()
+	if #players < GameConfig.Lobby.MinimumPlayers then
+		self._isPreparingRound = false
+		self:SetState(RoundStates.Waiting)
+		return
+	end
+
+	self:_prepareRound(players)
+	if token ~= self._roundToken or not self._isPreparingRound then
+		self:_setPlayersFrozen(Players:GetPlayers(), false)
+		return
+	end
+
+	self._countdownEndsAt = os.clock() + GameConfig.Round.CountdownSeconds
+	self._isPreparingRound = false
 	self:SetState(RoundStates.Countdown)
 
 	task.delay(GameConfig.Round.CountdownSeconds, function()
@@ -104,32 +135,27 @@ function RoundService:StartCountdown()
 			return
 		end
 
-		self:StartRound()
+		self:StartRound(token)
 	end)
 end
 
 function RoundService:CancelCountdown()
-	if self._state ~= RoundStates.Countdown then
+	if self._state ~= RoundStates.Countdown and not self._isPreparingRound then
 		return
 	end
 
 	self._roundToken += 1
+	self._isPreparingRound = false
+	self._countdownEndsAt = nil
+	self:_setPlayersFrozen(Players:GetPlayers(), false)
 	self:SetState(RoundStates.Waiting)
 end
 
-function RoundService:StartRound()
-	self._roundToken += 1
-	local token = self._roundToken
-
-	local players = Players:GetPlayers()
-	if #players < GameConfig.Lobby.MinimumPlayers then
-		self:SetState(RoundStates.Waiting)
-		return
-	end
-
+function RoundService:_prepareRound(players)
 	self._roundPlayerCount = #players
 	self._roundStartedAt = nil
 	self._roundEndsAt = nil
+	self._countdownEndsAt = nil
 
 	task.wait(GameConfig.Round.MinimumLoadingSeconds)
 
@@ -148,7 +174,21 @@ function RoundService:StartRound()
 	self._arenaService:BuildArena()
 
 	self._spawnService:SpawnPlayersForRound(players, spawnCells)
+	self:_setPlayersFrozen(players, true)
+end
 
+function RoundService:StartRound(token: number?)
+	token = token or self._roundToken
+	if #self._playerStateService:GetAlivePlayers() < GameConfig.Lobby.MinimumPlayers then
+		self._roundToken += 1
+		self:_setPlayersFrozen(Players:GetPlayers(), false)
+		self:SetState(RoundStates.Waiting)
+		return
+	end
+
+	self._countdownEndsAt = nil
+	self._isPreparingRound = false
+	self:_setPlayersFrozen(Players:GetPlayers(), false)
 	self._roundStartedAt = os.clock()
 	self._roundEndsAt = self._roundStartedAt + GameConfig.Round.DurationSeconds
 	self:SetState(RoundStates.Playing)
@@ -215,11 +255,24 @@ function RoundService:CheckWinCondition()
 end
 
 function RoundService:GetRemainingSeconds(): number
+	if self._state == RoundStates.Countdown and self._countdownEndsAt then
+		return math.max(0, math.ceil(self._countdownEndsAt - os.clock()))
+	end
+
 	if not self._roundEndsAt then
 		return 0
 	end
 
 	return math.max(0, math.ceil(self._roundEndsAt - os.clock()))
+end
+
+function RoundService:_setPlayersFrozen(players, isFrozen: boolean)
+	for _, player in ipairs(players) do
+		local humanoid = getHumanoid(player)
+		if humanoid then
+			humanoid.WalkSpeed = if isFrozen then 0 else GameConfig.Player.DefaultWalkSpeed
+		end
+	end
 end
 
 function RoundService:_broadcastRoundState(result)

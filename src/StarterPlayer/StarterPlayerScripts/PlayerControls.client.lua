@@ -65,7 +65,7 @@ RoundStateChanged.OnClientEvent:Connect(function(payload)
 	latestRoundReceivedAt = os.clock()
 
 	if latestRoundState == RoundStates.Countdown then
-		controlsDisabledUntil = os.clock() + GameConfig.Round.LoadingLeadSeconds
+		controlsDisabledUntil = os.clock() + latestRemainingSeconds
 	elseif latestRoundState == RoundStates.Playing then
 		controlsDisabledUntil = 0
 		setControlsEnabled(true)
@@ -85,11 +85,7 @@ RunService.RenderStepped:Connect(function()
 		and latestLocalState.isAlive == false
 	local shouldDisableControls = os.clock() < controlsDisabledUntil
 		or isOutDuringRound
-		or (
-			latestRoundState == RoundStates.Countdown
-			and remainingSeconds <= GameConfig.Round.LoadingLeadSeconds
-			and remainingSeconds > 0
-		)
+		or (latestRoundState == RoundStates.Countdown and remainingSeconds > 0)
 
 	if shouldDisableControls and not controlsDisabledAt then
 		setControlsEnabled(false)

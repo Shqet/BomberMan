@@ -10,8 +10,8 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local RoundStateChanged = Remotes:WaitForChild("RoundStateChanged")
 
 local localPlayer = Players.LocalPlayer
-local loadingUntil = 0
-local loadingStartedAt = nil
+local countdownEndsAt = 0
+local countdownStartedAt = nil
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "BlastGridLoadingOverlay"
@@ -43,25 +43,27 @@ label.TextYAlignment = Enum.TextYAlignment.Center
 label.Parent = overlay
 
 local function updateOverlay()
-	local shouldShowLoading = os.clock() < loadingUntil
+	local remainingSeconds = math.max(0, countdownEndsAt - os.clock())
+	local shouldShowCountdown = remainingSeconds > 0
 
-	if shouldShowLoading then
-		loadingStartedAt = loadingStartedAt or os.clock()
-	elseif loadingStartedAt then
-		loadingStartedAt = nil
+	if shouldShowCountdown then
+		countdownStartedAt = countdownStartedAt or os.clock()
+		label.Text = tostring(math.max(1, math.ceil(remainingSeconds)))
+	elseif countdownStartedAt then
+		countdownStartedAt = nil
 	end
 
-	local loadingTimedOut = loadingStartedAt ~= nil and os.clock() - loadingStartedAt > 6
-	overlay.Visible = shouldShowLoading and not loadingTimedOut
+	local countdownTimedOut = countdownStartedAt ~= nil and os.clock() - countdownStartedAt > 6
+	overlay.Visible = shouldShowCountdown and not countdownTimedOut
 end
 
 RoundStateChanged.OnClientEvent:Connect(function(payload)
 	local roundState = if payload then payload.state else RoundStates.Waiting
 
 	if roundState == RoundStates.Countdown then
-		loadingUntil = os.clock() + GameConfig.Round.LoadingLeadSeconds
+		countdownEndsAt = os.clock() + (payload.remainingSeconds or GameConfig.Round.CountdownSeconds)
 	elseif roundState == RoundStates.Playing then
-		loadingUntil = 0
+		countdownEndsAt = 0
 	end
 
 	updateOverlay()

@@ -26,7 +26,7 @@ Server services:
 - `ArenaService`: 13x11 grid, safe corner spawns, walls, soft blocks, visual cell parts.
 - `PlayerStateService`: alive state, bombs, fire power, curses, cups.
 - `SpawnService`: character loading, jump disabling, teleporting players to spawn cells.
-- `RoundService`: waiting/countdown/playing/finished flow, 3-minute timer, win/draw.
+- `RoundService`: lobby-triggered preparation, frozen countdown, playing/finished flow, 3-minute timer, win/draw.
 - `LobbyService`: ready-state lobby, minimum-player checks, explicit countdown start.
 - `BombService`: server-authoritative placement, limits, pass-through, chain state.
 - `ExplosionService`: blast calculation, narrow fire hitboxes, destruction/reveal logic.
@@ -44,18 +44,19 @@ Client scripts:
 - `PickupPrediction.client.lua`: visual-only local pickup prediction for powerups/skulls with rollback.
 - `PlayerControls.client.lua`: top-down camera, no jumping, temporary control lock during local loading overlay.
 - `Hud.client.lua`: timer, player stats, curse, cups.
-- `LoadingOverlay.client.lua`: local timed loading overlay; no server `Loading` round state.
+- `LoadingOverlay.client.lua`: countdown overlay shown after server preparation/teleport and before `Playing`.
 
 ## Important Design Decisions
 
 - The server remains authoritative for bombs, pickups, curses, monster damage, fire damage, and round outcomes.
 - `Waiting` is now a lobby state. Rounds start when at least `GameConfig.Lobby.MinimumPlayers` players are present and all current players are ready.
+- Round preparation now happens before `Countdown`; players are teleported and server-frozen, clients see 3-2-1, then `Playing` starts and movement is restored.
 - Clients that join after a round has started receive targeted round/player state sync and are marked out for the current round.
 - Spawn corners are assigned as player indexes `1 3 / 4 2` across the arena corners.
 - Client bomb placement sends intended grid cell to reduce latency feel; server accepts it only if near server-side player position and otherwise uses server validation.
 - Pickups are not client-authoritative. If responsiveness is needed, add client-side visual prediction only, then reconcile with server state.
 - Pickup prediction hides local pickup parts when the local alive player overlaps pickup bounds during `Playing`; if the server does not remove the pickup shortly after, the client restores it.
-- `Loading` is not a `RoundState`. Loading overlay is client-timed from countdown events to avoid state-machine lockups.
+- `Loading` is not a `RoundState`; `Countdown` is the visible pre-round freeze after preparation.
 - Fire no longer fills an entire cell. `GameConfig.Bomb.FireWidthScale = 0.45`, and both instant explosion damage and ongoing contact use narrow fire bounds.
 - Explosion stops before blockers visually: soft blocks, powerups, curses, and bombs are affected, but their cell does not become fire.
 - Pickups revealed from soft blocks are immune to pickup-burning only for the same bomb chain that revealed them, so a chain cannot reveal and immediately burn the same bonus/skull.
@@ -81,7 +82,7 @@ Client scripts:
 
 ## Known Risk Areas
 
-- Loading overlay timing is intentionally client-local; if the user wants it to hide actual arena rebuilds perfectly, a dedicated non-blocking server event may be needed.
+- Countdown overlay depends on `RoundStateChanged` after preparation; if arena generation becomes slow, a separate preparing state/event may be useful.
 - Pickup prediction needs careful rollback to avoid visual desync.
 - Monster contact and fire contact now use tighter geometry; tune scales rather than returning to whole-cell checks.
 - Several services still use polling loops. This is acceptable for prototype scale, but future optimization can consolidate/contact-event these loops.
