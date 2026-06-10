@@ -48,9 +48,10 @@ local GameConfig = {
 	Monsters = {
 		BlueCloudCount = 2,
 		YellowPerMissingPlayer = 2,
-		YellowMoveIntervalSeconds = 0.65,
+		YellowMoveIntervalSeconds = 1.3,
 		BlueMoveIntervalSeconds = 0.45,
-		RandomTurnChance = 0.2,
+		YellowRandomTurnChance = 0.2,
+		BlueRandomTurnChance = 0.65,
 	},
 
 	Match = {

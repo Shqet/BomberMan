@@ -203,7 +203,11 @@ function MonsterService:_updateMonsters()
 end
 
 function MonsterService:_moveMonster(monster, now: number)
-	if self._random:NextNumber() <= GameConfig.Monsters.RandomTurnChance then
+	local turnChance = if monster.type == MonsterTypes.BlueCloud
+		then GameConfig.Monsters.BlueRandomTurnChance
+		else GameConfig.Monsters.YellowRandomTurnChance
+
+	if self._random:NextNumber() <= turnChance then
 		monster.direction = DIRECTIONS[self._random:NextInteger(1, #DIRECTIONS)]
 	end
 
