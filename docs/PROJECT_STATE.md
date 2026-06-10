@@ -51,6 +51,7 @@ Client scripts:
 - The server remains authoritative for bombs, pickups, curses, monster damage, fire damage, and round outcomes.
 - `Waiting` is now a lobby state. Rounds start when at least `GameConfig.Lobby.MinimumPlayers` players are present and all current players are ready.
 - Round preparation now happens before `Countdown`; players are teleported and server-frozen, clients see 3-2-1, then `Playing` starts and movement is restored.
+- `Countdown`/`Playing` round state changes are rebroadcast shortly after transition to keep HUDs in sync through character loads.
 - Clients that join after a round has started receive targeted round/player state sync and are marked out for the current round.
 - Spawn corners are assigned as player indexes `1 3 / 4 2` across the arena corners.
 - Client bomb placement sends intended grid cell to reduce latency feel; server accepts it only if near server-side player position and otherwise uses server validation.

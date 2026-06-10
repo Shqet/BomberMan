@@ -90,6 +90,14 @@ function RoundService:SetState(state: string, result)
 	self._latestResult = result
 	self:_broadcastRoundState(result)
 
+	if state == RoundStates.Countdown or state == RoundStates.Playing then
+		task.delay(0.5, function()
+			if self._state == state then
+				self:_broadcastRoundState(result)
+			end
+		end)
+	end
+
 	for _, callback in ipairs(self._stateChangedCallbacks) do
 		callback(state, result)
 	end

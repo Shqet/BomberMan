@@ -231,6 +231,14 @@ local function isLocalReady(): boolean
 	return false
 end
 
+local function isLobbyReadyToStart(): boolean
+	local minimumPlayers = latestLobby.minimumPlayers or GameConfig.Lobby.MinimumPlayers
+	local playerCount = latestLobby.playerCount or 0
+	local readyCount = latestLobby.readyCount or 0
+
+	return playerCount >= minimumPlayers and readyCount >= playerCount
+end
+
 local function updateLobbyRows()
 	local usedRows = 0
 
@@ -271,7 +279,7 @@ local function updateHud()
 		timerLabel.Text = ""
 	end
 
-	lobbyPanel.Visible = roundState == RoundStates.Waiting
+	lobbyPanel.Visible = roundState == RoundStates.Waiting and not isLobbyReadyToStart()
 	if lobbyPanel.Visible then
 		local minimumPlayers = latestLobby.minimumPlayers or GameConfig.Lobby.MinimumPlayers
 		lobbyTitle.Text = "Lobby"
