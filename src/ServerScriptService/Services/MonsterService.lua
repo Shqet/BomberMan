@@ -32,6 +32,8 @@ local MONSTER_COLORS = {
 	[MonsterTypes.BlueCloud] = Color3.fromRGB(84, 186, 255),
 }
 
+local MONSTER_VISUAL_UPDATE_INTERVAL_SECONDS = 1 / 30
+
 local function getMonsterWorldPosition(x: number, y: number): Vector3
 	return GridUtils.GridToWorld(x, y) + Vector3.new(0, GameConfig.Grid.CellSize * 0.45, 0)
 end
@@ -103,7 +105,14 @@ function MonsterService:Start()
 
 	self._monstersFolder = monstersFolder
 
-	RunService.Heartbeat:Connect(function()
+	local visualUpdateAccumulator = 0
+	RunService.Heartbeat:Connect(function(deltaTime)
+		visualUpdateAccumulator += deltaTime
+		if visualUpdateAccumulator < MONSTER_VISUAL_UPDATE_INTERVAL_SECONDS then
+			return
+		end
+
+		visualUpdateAccumulator = 0
 		self:_updateMonsterVisuals(os.clock())
 	end)
 

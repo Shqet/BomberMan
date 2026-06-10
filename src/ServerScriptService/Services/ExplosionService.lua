@@ -256,7 +256,7 @@ function ExplosionService:_queueRestoreCell(restoreCells, x: number, y: number, 
 end
 
 function ExplosionService:_createFireAt(explosionContext, x: number, y: number)
-	self._arenaService:SetCellType(x, y, CellTypes.Fire)
+	self._arenaService:SetCellType(x, y, CellTypes.Fire, false)
 
 	table.insert(explosionContext.fireCells, {
 		x = x,
@@ -281,7 +281,7 @@ function ExplosionService:ClearFire(fireParts, restoreCells, fireGeneration: num
 	for _, restoreCell in ipairs(restoreCells) do
 		local cell = self._arenaService:GetCell(restoreCell.x, restoreCell.y)
 		if cell and cell.type == CellTypes.Fire then
-			self._arenaService:SetCellType(restoreCell.x, restoreCell.y, restoreCell.restoreType)
+			self._arenaService:SetCellType(restoreCell.x, restoreCell.y, restoreCell.restoreType, false)
 			if restoreCell.destroyedSoftBlock then
 				self:_revealHiddenItemsAt(restoreCell.x, restoreCell.y, chainContext)
 			end

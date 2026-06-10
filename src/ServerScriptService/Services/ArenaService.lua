@@ -220,12 +220,12 @@ function ArenaService:GetCell(x: number, y: number)
 	return self._grid[GridUtils.ToKey(x, y)]
 end
 
-function ArenaService:SetCellType(x: number, y: number, cellType: string)
+function ArenaService:SetCellType(x: number, y: number, cellType: string, updateVisual: boolean?)
 	local cell = self:GetCell(x, y)
 	assert(cell ~= nil, `Cell is outside the grid: {x}, {y}`)
 
 	cell.type = cellType
-	if self._arenaFolder then
+	if updateVisual ~= false and self._arenaFolder then
 		self:_buildCellPart(cell)
 	end
 

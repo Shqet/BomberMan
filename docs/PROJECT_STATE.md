@@ -63,6 +63,8 @@ Client scripts:
 - HUD dynamic text updates are throttled instead of fully redrawing every frame.
 - Pickup prediction caches pickup folders and runs overlap checks on a throttled heartbeat instead of scanning workspace every frame.
 - Server powerup/curse pickup loops avoid cloning their full pickup tables during each player check.
+- Temporary fire state no longer rebuilds base arena cell visuals; fire uses its own transient parts.
+- Monster visual interpolation is throttled to 30 Hz instead of writing server part positions every heartbeat.
 - `Loading` is not a `RoundState`; `Countdown` is the visible pre-round freeze after preparation.
 - Fire no longer fills an entire cell. `GameConfig.Bomb.FireWidthScale = 0.45`, and both instant explosion damage and ongoing contact use narrow fire bounds.
 - Explosion stops before blockers visually: soft blocks, powerups, curses, and bombs are affected, but their cell does not become fire.
@@ -89,7 +91,7 @@ Client scripts:
 - Recent multiplayer/lobby issues were addressed with ready lobby, late-join sync, prepared countdown, and lobby HUD resync.
 - Best next refactor: continue reducing duplicated client snapshot application code if more client scripts start consuming bootstrap state.
 - Next UI candidate: improve responsive HUD sizing and layout for small/mobile viewports after Studio testing.
-- Next optimization candidates: profile `MonsterService` visual heartbeat, `PowerupService`/`CurseService` 0.05s loops, and fire/monster contact loops under multiplayer load.
+- Next optimization candidates: profile `PowerupService`/`CurseService` 0.05s loops and fire/monster contact loops under multiplayer load.
 - Continue tuning collision/hitbox feel based on Studio playtests.
 
 ## Known Risk Areas
