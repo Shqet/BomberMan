@@ -2,6 +2,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local REMOTE_EVENTS = {
 	"RequestPlaceBomb",
+	"SetLobbyReady",
+	"LobbyStateChanged",
 	"RoundStateChanged",
 	"PlayerStateChanged",
 	"ArenaChanged",

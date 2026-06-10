@@ -28,6 +28,10 @@ local GameConfig = {
 		MaxPlayers = 4,
 	},
 
+	Lobby = {
+		MinimumPlayers = 2,
+	},
+
 	Bomb = {
 		FuseSeconds = 3,
 		FireLifetimeSeconds = 0.5,

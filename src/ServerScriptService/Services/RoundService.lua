@@ -18,6 +18,7 @@ RoundService._roundToken = 0
 RoundService._roundStartingCallbacks = {}
 RoundService._arenaGeneratedCallbacks = {}
 RoundService._roundFinishedCallbacks = {}
+RoundService._stateChangedCallbacks = {}
 RoundService._roundPlayerCount = 0
 
 function RoundService:Init(arenaService, playerStateService, spawnService, remoteService)
@@ -30,17 +31,11 @@ end
 function RoundService:Start()
 	self:SetState(RoundStates.Waiting)
 
-	Players.PlayerAdded:Connect(function()
-		self:_tryStartCountdown()
-	end)
-
 	Players.PlayerRemoving:Connect(function()
 		task.defer(function()
 			self:CheckWinCondition()
 		end)
 	end)
-
-	self:_tryStartCountdown()
 end
 
 function RoundService:GetState(): string
@@ -63,9 +58,17 @@ function RoundService:OnRoundFinished(callback)
 	table.insert(self._roundFinishedCallbacks, callback)
 end
 
+function RoundService:OnStateChanged(callback)
+	table.insert(self._stateChangedCallbacks, callback)
+end
+
 function RoundService:SetState(state: string, result)
 	self._state = state
 	self:_broadcastRoundState(result)
+
+	for _, callback in ipairs(self._stateChangedCallbacks) do
+		callback(state, result)
+	end
 end
 
 function RoundService:StartCountdown()
@@ -87,12 +90,21 @@ function RoundService:StartCountdown()
 	end)
 end
 
+function RoundService:CancelCountdown()
+	if self._state ~= RoundStates.Countdown then
+		return
+	end
+
+	self._roundToken += 1
+	self:SetState(RoundStates.Waiting)
+end
+
 function RoundService:StartRound()
 	self._roundToken += 1
 	local token = self._roundToken
 
 	local players = Players:GetPlayers()
-	if #players == 0 then
+	if #players < GameConfig.Lobby.MinimumPlayers then
 		self:SetState(RoundStates.Waiting)
 		return
 	end
@@ -160,7 +172,6 @@ function RoundService:FinishRound(result)
 		end
 
 		self:SetState(RoundStates.Waiting)
-		self:_tryStartCountdown()
 	end)
 end
 
@@ -191,16 +202,6 @@ function RoundService:GetRemainingSeconds(): number
 	end
 
 	return math.max(0, math.ceil(self._roundEndsAt - os.clock()))
-end
-
-function RoundService:_tryStartCountdown()
-	if self._state ~= RoundStates.Waiting then
-		return
-	end
-
-	if #Players:GetPlayers() > 0 then
-		self:StartCountdown()
-	end
 end
 
 function RoundService:_broadcastRoundState(result)

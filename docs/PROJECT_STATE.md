@@ -27,6 +27,7 @@ Server services:
 - `PlayerStateService`: alive state, bombs, fire power, curses, cups.
 - `SpawnService`: character loading, jump disabling, teleporting players to spawn cells.
 - `RoundService`: waiting/countdown/playing/finished flow, 3-minute timer, win/draw.
+- `LobbyService`: ready-state lobby, minimum-player checks, explicit countdown start.
 - `BombService`: server-authoritative placement, limits, pass-through, chain state.
 - `ExplosionService`: blast calculation, narrow fire hitboxes, destruction/reveal logic.
 - `PowerupService`: hidden bomb/fire pickups, server-authoritative pickup.
@@ -48,6 +49,7 @@ Client scripts:
 ## Important Design Decisions
 
 - The server remains authoritative for bombs, pickups, curses, monster damage, fire damage, and round outcomes.
+- `Waiting` is now a lobby state. Rounds start when at least `GameConfig.Lobby.MinimumPlayers` players are present and all current players are ready.
 - Client bomb placement sends intended grid cell to reduce latency feel; server accepts it only if near server-side player position and otherwise uses server validation.
 - Pickups are not client-authoritative. If responsiveness is needed, add client-side visual prediction only, then reconcile with server state.
 - Pickup prediction hides local pickup parts when the local alive player overlaps pickup bounds during `Playing`; if the server does not remove the pickup shortly after, the client restores it.
@@ -71,6 +73,7 @@ Client scripts:
 ## Current User Feedback / Likely Next Work
 
 - Client-side pickup prediction has been added for responsiveness while keeping server authority.
+- Lobby ready UI and explicit round start flow have been added; test with Studio multi-client mode.
 - Continue tuning collision/hitbox feel based on Studio playtests.
 
 ## Known Risk Areas

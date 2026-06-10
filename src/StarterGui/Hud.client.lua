@@ -9,6 +9,8 @@ local RoundStates = require(Shared:WaitForChild("RoundStates"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local RoundStateChanged = Remotes:WaitForChild("RoundStateChanged")
 local PlayerStateChanged = Remotes:WaitForChild("PlayerStateChanged")
+local LobbyStateChanged = Remotes:WaitForChild("LobbyStateChanged")
+local SetLobbyReady = Remotes:WaitForChild("SetLobbyReady")
 
 local localPlayer = Players.LocalPlayer
 local playerStates = {}
@@ -17,6 +19,12 @@ local latestRound = {
 	remainingSeconds = 0,
 	receivedAt = os.clock(),
 	result = nil,
+}
+local latestLobby = {
+	minimumPlayers = GameConfig.Lobby.MinimumPlayers,
+	playerCount = 0,
+	readyCount = 0,
+	players = {},
 }
 local localCurseReceivedAt = nil
 
@@ -74,6 +82,25 @@ local function createLabel(name: string, parent: Instance, textSize: number, bol
 	return label
 end
 
+local function createButton(name: string, parent: Instance)
+	local button = Instance.new("TextButton")
+	button.Name = name
+	button.BackgroundColor3 = Color3.fromRGB(235, 184, 70)
+	button.BorderSizePixel = 0
+	button.Font = Enum.Font.GothamBold
+	button.TextColor3 = Color3.fromRGB(24, 24, 24)
+	button.TextSize = 16
+	button.Size = UDim2.new(1, 0, 0, 40)
+	button.AutoButtonColor = true
+	button.Parent = parent
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 8)
+	corner.Parent = button
+
+	return button
+end
+
 local topPanel = createPanel("TopPanel", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 12), UDim2.new(0, 360, 0, 72))
 local topLayout = Instance.new("UIListLayout")
 topLayout.FillDirection = Enum.FillDirection.Vertical
@@ -108,6 +135,23 @@ cupsLayout.Parent = cupsPanel
 local cupsTitle = createLabel("Title", cupsPanel, 15, true)
 cupsTitle.Text = "Cups"
 local cupRows = {}
+
+local lobbyPanel = createPanel("LobbyPanel", Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -16), UDim2.new(0, 360, 0, 220))
+local lobbyLayout = Instance.new("UIListLayout")
+lobbyLayout.FillDirection = Enum.FillDirection.Vertical
+lobbyLayout.SortOrder = Enum.SortOrder.LayoutOrder
+lobbyLayout.Padding = UDim.new(0, 6)
+lobbyLayout.Parent = lobbyPanel
+
+local lobbyTitle = createLabel("Title", lobbyPanel, 18, true)
+lobbyTitle.LayoutOrder = 1
+lobbyTitle.TextXAlignment = Enum.TextXAlignment.Center
+local lobbyStatus = createLabel("Status", lobbyPanel, 14, false)
+lobbyStatus.LayoutOrder = 2
+lobbyStatus.TextXAlignment = Enum.TextXAlignment.Center
+local lobbyRows = {}
+local readyButton = createButton("ReadyButton", lobbyPanel)
+readyButton.LayoutOrder = 100
 
 local function formatSeconds(seconds: number): string
 	seconds = math.max(0, math.floor(seconds))
@@ -177,6 +221,37 @@ local function updateCupRows()
 	end
 end
 
+local function isLocalReady(): boolean
+	for _, playerInfo in ipairs(latestLobby.players) do
+		if playerInfo.userId == localPlayer.UserId then
+			return playerInfo.isReady == true
+		end
+	end
+
+	return false
+end
+
+local function updateLobbyRows()
+	local usedRows = 0
+
+	for _, playerInfo in ipairs(latestLobby.players) do
+		usedRows += 1
+		local row = lobbyRows[usedRows]
+		if not row then
+			row = createLabel(`LobbyPlayer{usedRows}`, lobbyPanel, 14, false)
+			lobbyRows[usedRows] = row
+		end
+
+		row.LayoutOrder = 10 + usedRows
+		row.Visible = true
+		row.Text = `{playerInfo.displayName}: {if playerInfo.isReady then "ready" else "waiting"}`
+	end
+
+	for index = usedRows + 1, #lobbyRows do
+		lobbyRows[index].Visible = false
+	end
+end
+
 local function updateHud()
 	local localState = playerStates[localPlayer.UserId]
 	local roundState = latestRound.state
@@ -194,6 +269,15 @@ local function updateHud()
 		timerLabel.Text = `Starting in {math.ceil(getRoundRemaining())}`
 	else
 		timerLabel.Text = ""
+	end
+
+	lobbyPanel.Visible = roundState == RoundStates.Waiting
+	if lobbyPanel.Visible then
+		local minimumPlayers = latestLobby.minimumPlayers or GameConfig.Lobby.MinimumPlayers
+		lobbyTitle.Text = "Lobby"
+		lobbyStatus.Text = `Ready {latestLobby.readyCount or 0}/{latestLobby.playerCount or 0} - minimum {minimumPlayers}`
+		readyButton.Text = if isLocalReady() then "Cancel Ready" else "Ready"
+		updateLobbyRows()
 	end
 
 	if localState then
@@ -237,6 +321,19 @@ PlayerStateChanged.OnClientEvent:Connect(function(userId, state)
 	end
 
 	updateHud()
+end)
+
+LobbyStateChanged.OnClientEvent:Connect(function(payload)
+	latestLobby = payload or latestLobby
+	updateHud()
+end)
+
+readyButton.Activated:Connect(function()
+	if latestRound.state ~= RoundStates.Waiting then
+		return
+	end
+
+	SetLobbyReady:FireServer(not isLocalReady())
 end)
 
 Players.PlayerAdded:Connect(updateHud)
