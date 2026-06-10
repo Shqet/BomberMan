@@ -139,6 +139,13 @@ function PlayerStateService:AddFirePower(player: Player, amount: number)
 	self:_broadcastPlayerState(player)
 end
 
+function PlayerStateService:SetCurse(player: Player, curseType: string?, expiresAt: number?)
+	local state = assert(self._states[player], "Player state must exist before applying curses")
+	state.currentCurse = curseType
+	state.curseExpiresAt = expiresAt
+	self:_broadcastPlayerState(player)
+end
+
 function PlayerStateService:_broadcastPlayerState(player: Player)
 	if not self._remoteService then
 		return

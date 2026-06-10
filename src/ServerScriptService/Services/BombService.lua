@@ -157,10 +157,12 @@ function BombService:Start()
 	end)
 end
 
-function BombService:RequestPlaceBomb(player: Player)
+function BombService:RequestPlaceBomb(player: Player, suppressWarning: boolean?)
 	local canPlace, reason, x, y = self:CanPlaceBomb(player)
 	if not canPlace then
-		warn(`Bomb rejected for {player.Name}: {reason}`)
+		if not suppressWarning then
+			warn(`Bomb rejected for {player.Name}: {reason}`)
+		end
 		return false, reason
 	end
 

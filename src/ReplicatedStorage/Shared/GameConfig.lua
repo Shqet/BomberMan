@@ -21,6 +21,7 @@ local GameConfig = {
 	Player = {
 		DefaultMaxBombs = 1,
 		DefaultFirePower = 2,
+		DefaultWalkSpeed = 16,
 		MaxPlayers = 4,
 	},
 
@@ -36,8 +37,12 @@ local GameConfig = {
 	},
 
 	Curses = {
+		HiddenCount = 8,
 		DurationSeconds = 15,
 		InfectionCooldownSeconds = 0.5,
+		TurboSpeedMultiplier = 2,
+		SlowSpeedMultiplier = 0.5,
+		DiarrheaBombIntervalSeconds = 0.6,
 	},
 
 	Match = {

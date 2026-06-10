@@ -14,6 +14,7 @@ ExplosionService._playerStateService = nil
 ExplosionService._roundService = nil
 ExplosionService._bombService = nil
 ExplosionService._powerupService = nil
+ExplosionService._curseService = nil
 ExplosionService._fireFolder = nil
 ExplosionService._fireGeneration = 0
 
@@ -89,6 +90,10 @@ end
 
 function ExplosionService:SetPowerupService(powerupService)
 	self._powerupService = powerupService
+end
+
+function ExplosionService:SetCurseService(curseService)
+	self._curseService = curseService
 end
 
 function ExplosionService:Start()
@@ -183,6 +188,10 @@ function ExplosionService:ApplyExplosion(blastCells)
 					self._powerupService:RemovePowerupAt(blastCell.x, blastCell.y)
 				end
 
+				if previousCellType == CellTypes.Curse and self._curseService then
+					self._curseService:RemoveCurseAt(blastCell.x, blastCell.y)
+				end
+
 				table.insert(restoreCells, {
 					x = blastCell.x,
 					y = blastCell.y,
@@ -224,6 +233,9 @@ function ExplosionService:ClearFire(fireParts, restoreCells, fireGeneration: num
 			self._arenaService:SetCellType(restoreCell.x, restoreCell.y, restoreCell.restoreType)
 			if restoreCell.destroyedSoftBlock and self._powerupService then
 				self._powerupService:RevealHiddenItem(restoreCell.x, restoreCell.y)
+			end
+			if restoreCell.destroyedSoftBlock and self._curseService then
+				self._curseService:RevealHiddenItem(restoreCell.x, restoreCell.y)
 			end
 		end
 	end
