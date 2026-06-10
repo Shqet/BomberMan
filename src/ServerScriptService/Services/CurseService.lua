@@ -224,11 +224,16 @@ function CurseService:_updatePickups()
 		local bounds = GridGeometry.GetPlayerBounds(player)
 
 		if state and state.isAlive and bounds then
-			for _, curse in pairs(table.clone(self._cursesByKey)) do
+			local matchedCurse = nil
+			for _, curse in pairs(self._cursesByKey) do
 				if GridGeometry.BoundsOverlap(bounds, curse.bounds) then
-					self:_pickupCurse(player, curse)
+					matchedCurse = curse
 					break
 				end
+			end
+
+			if matchedCurse then
+				self:_pickupCurse(player, matchedCurse)
 			end
 		end
 	end

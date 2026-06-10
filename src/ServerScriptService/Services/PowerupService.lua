@@ -173,11 +173,16 @@ function PowerupService:_updatePickups()
 		local bounds = GridGeometry.GetPlayerBounds(player)
 
 		if state and state.isAlive and bounds then
-			for _, powerup in pairs(table.clone(self._powerupsByKey)) do
+			local matchedPowerup = nil
+			for _, powerup in pairs(self._powerupsByKey) do
 				if GridGeometry.BoundsOverlap(bounds, powerup.bounds) then
-					self:_pickupPowerup(player, powerup)
+					matchedPowerup = powerup
 					break
 				end
+			end
+
+			if matchedPowerup then
+				self:_pickupPowerup(player, matchedPowerup)
 			end
 		end
 	end

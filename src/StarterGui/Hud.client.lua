@@ -22,6 +22,8 @@ local CupsView = require(HudModules:WaitForChild("CupsView"))
 local LobbyView = require(HudModules:WaitForChild("LobbyView"))
 
 local localPlayer = Players.LocalPlayer
+local DYNAMIC_HUD_UPDATE_INTERVAL = 0.2
+
 local playerStates = {}
 local latestRound = {
 	state = RoundStates.Waiting,
@@ -80,6 +82,13 @@ local function updateHud()
 	lobbyView:update(latestLobby, latestRound.state, localPlayer)
 	statsView:update(localState, localCurseReceivedAt)
 	cupsView:update(playerStates)
+end
+
+local function updateDynamicHud()
+	local localState = playerStates[localPlayer.UserId]
+
+	roundStatusView:update(latestRound, getResultText())
+	statsView:update(localState, localCurseReceivedAt)
 end
 
 local function applyRoundState(payload)
@@ -154,6 +163,16 @@ Players.PlayerRemoving:Connect(function(player)
 	updateHud()
 end)
 
-RunService.RenderStepped:Connect(updateHud)
+local dynamicHudAccumulator = 0
+RunService.Heartbeat:Connect(function(deltaTime)
+	dynamicHudAccumulator += deltaTime
+	if dynamicHudAccumulator < DYNAMIC_HUD_UPDATE_INTERVAL then
+		return
+	end
+
+	dynamicHudAccumulator = 0
+	updateDynamicHud()
+end)
+
 RequestGameSnapshot:FireServer()
 updateHud()

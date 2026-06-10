@@ -19,17 +19,21 @@ local latestRoundState = RoundStates.Waiting
 local latestLocalState = nil
 local predictedPickups = {}
 local suppressedUntilOverlapClears = {}
+local watchedFolders = {}
 
 local PREDICTION_TIMEOUT_SECONDS = 0.45
+local PREDICTION_UPDATE_INTERVAL_SECONDS = 0.05
 
 local PICKUP_FOLDERS = {
 	{
 		name = "Powerups",
 		boundsScale = GameConfig.Powerups.PickupBoundsScale,
+		pickups = {},
 	},
 	{
 		name = "Curses",
 		boundsScale = GameConfig.Curses.PickupBoundsScale,
+		pickups = {},
 	},
 }
 
@@ -107,6 +111,50 @@ local function resetPredictions()
 	table.clear(suppressedUntilOverlapClears)
 end
 
+local function unregisterPickup(folderConfig, pickup: Instance)
+	folderConfig.pickups[pickup] = nil
+	cleanupPickup(pickup)
+end
+
+local function watchPickupFolder(folderConfig, folder: Instance)
+	if watchedFolders[folderConfig.name] == folder then
+		return
+	end
+
+	watchedFolders[folderConfig.name] = folder
+	table.clear(folderConfig.pickups)
+
+	for _, pickup in ipairs(folder:GetChildren()) do
+		folderConfig.pickups[pickup] = true
+	end
+
+	folder.ChildAdded:Connect(function(pickup)
+		folderConfig.pickups[pickup] = true
+	end)
+
+	folder.ChildRemoved:Connect(function(pickup)
+		unregisterPickup(folderConfig, pickup)
+	end)
+end
+
+local function connectPickupFolders()
+	for _, folderConfig in ipairs(PICKUP_FOLDERS) do
+		local folder = Workspace:FindFirstChild(folderConfig.name)
+		if folder then
+			watchPickupFolder(folderConfig, folder)
+		end
+	end
+
+	Workspace.ChildAdded:Connect(function(child)
+		for _, folderConfig in ipairs(PICKUP_FOLDERS) do
+			if child.Name == folderConfig.name then
+				watchPickupFolder(folderConfig, child)
+				break
+			end
+		end
+	end)
+end
+
 local function updatePredictedPickups(playerBounds)
 	local now = os.clock()
 
@@ -125,12 +173,7 @@ local function updatePredictedPickups(playerBounds)
 	end
 
 	for _, folderConfig in ipairs(PICKUP_FOLDERS) do
-		local folder = Workspace:FindFirstChild(folderConfig.name)
-		if not folder then
-			continue
-		end
-
-		for _, pickup in ipairs(folder:GetChildren()) do
+		for pickup in pairs(folderConfig.pickups) do
 			local pickupBounds = getPickupBounds(pickup, folderConfig.boundsScale)
 
 			if pickupBounds then
@@ -176,7 +219,17 @@ GameSnapshot.OnClientEvent:Connect(function(snapshot)
 	end
 end)
 
-RunService.RenderStepped:Connect(function()
+connectPickupFolders()
+
+local predictionAccumulator = 0
+RunService.Heartbeat:Connect(function(deltaTime)
+	predictionAccumulator += deltaTime
+	if predictionAccumulator < PREDICTION_UPDATE_INTERVAL_SECONDS then
+		return
+	end
+
+	predictionAccumulator = 0
+
 	if not isLocalPlayerAbleToPickup() then
 		resetPredictions()
 		return
