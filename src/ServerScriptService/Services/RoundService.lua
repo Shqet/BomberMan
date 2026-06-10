@@ -82,11 +82,11 @@ function RoundService:StartCountdown()
 			return
 		end
 
-		self:SetState(RoundStates.Loading)
+		self:_broadcastRoundState(nil, true)
 	end)
 
 	task.delay(GameConfig.Round.CountdownSeconds, function()
-		if token ~= self._roundToken or (self._state ~= RoundStates.Countdown and self._state ~= RoundStates.Loading) then
+		if token ~= self._roundToken or self._state ~= RoundStates.Countdown then
 			return
 		end
 
@@ -107,10 +107,6 @@ function RoundService:StartRound()
 	self._roundPlayerCount = #players
 	self._roundStartedAt = nil
 	self._roundEndsAt = nil
-
-	if self._state ~= RoundStates.Loading then
-		self:SetState(RoundStates.Loading)
-	end
 
 	task.wait(GameConfig.Round.MinimumLoadingSeconds)
 
@@ -263,7 +259,7 @@ function RoundService:_spawnCharacterAt(player: Player, spawnCell)
 	end
 end
 
-function RoundService:_broadcastRoundState(result)
+function RoundService:_broadcastRoundState(result, isLoading: boolean?)
 	if not self._remoteService then
 		return
 	end
@@ -272,6 +268,7 @@ function RoundService:_broadcastRoundState(result)
 		state = self._state,
 		remainingSeconds = self:GetRemainingSeconds(),
 		result = result,
+		isLoading = isLoading == true,
 	})
 end
 

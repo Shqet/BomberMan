@@ -5,7 +5,6 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
-local RoundStates = require(Shared:WaitForChild("RoundStates"))
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local RoundStateChanged = Remotes:WaitForChild("RoundStateChanged")
@@ -54,7 +53,7 @@ end
 
 localPlayer.CharacterAdded:Connect(disableJump)
 RoundStateChanged.OnClientEvent:Connect(function(payload)
-	setControlsEnabled(not payload or payload.state ~= RoundStates.Loading)
+	setControlsEnabled(not payload or payload.isLoading ~= true)
 end)
 
 RunService.RenderStepped:Connect(function()

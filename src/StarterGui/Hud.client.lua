@@ -17,6 +17,7 @@ local latestRound = {
 	remainingSeconds = 0,
 	receivedAt = os.clock(),
 	result = nil,
+	isLoading = false,
 }
 local localCurseReceivedAt = nil
 local loadingStartedAt = nil
@@ -207,14 +208,14 @@ local function updateHud()
 	local roundState = latestRound.state
 	local resultText = getResultText()
 
-	if roundState == RoundStates.Loading then
+	if latestRound.isLoading then
 		loadingStartedAt = loadingStartedAt or os.clock()
 	elseif loadingStartedAt then
 		loadingStartedAt = nil
 	end
 
 	local loadingTimedOut = loadingStartedAt ~= nil and os.clock() - loadingStartedAt > 6
-	loadingOverlay.Visible = roundState == RoundStates.Loading and not loadingTimedOut
+	loadingOverlay.Visible = latestRound.isLoading and not loadingTimedOut
 
 	if resultText then
 		statusLabel.Text = resultText
@@ -259,6 +260,7 @@ RoundStateChanged.OnClientEvent:Connect(function(payload)
 		remainingSeconds = payload.remainingSeconds or 0,
 		receivedAt = os.clock(),
 		result = payload.result,
+		isLoading = payload.isLoading == true,
 	}
 	updateHud()
 end)
