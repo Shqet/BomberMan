@@ -14,6 +14,11 @@ Last updated: 2026-06-10
 
 Rojo project rooted at `default.project.json`.
 
+GitHub remote:
+
+- `origin`: `https://github.com/Shqet/BomberMan.git`
+- Local `master` tracks `origin/master`.
+
 Key shared modules:
 
 - `GameConfig`: gameplay tuning and grid constants.
@@ -75,20 +80,21 @@ Client scripts:
 
 ## Recent Relevant Commits
 
+- `539bc8e` Reduce fire and monster update churn.
+- `a08a364` Reduce client pickup and HUD update work.
+- `e6346ec` Split HUD into view modules.
+- `d8ae43d` Add game snapshot bootstrap sync.
+- `5a2e11b` Update project state.
 - `c675f13` Keep lobby HUD synced with round start.
 - `f27f48b` Refactor countdown overlay and freeze handling.
 - `5b02560` Prepare rounds before countdown.
 - `cda770c` Keep monsters away from player spawns.
-- `a3a46fa` Reorder corner spawns.
-- `cd7c67c` Sync late joining clients.
-- `c67d15b` Add ready lobby flow.
-- `0df84ac` Tune curse speed multipliers.
-- `dcd2ca7` Protect revealed pickups during bomb chains.
-- `29fe965` Add client pickup prediction.
 
 ## Current User Feedback / Likely Next Work
 
-- Recent multiplayer/lobby issues were addressed with ready lobby, late-join sync, prepared countdown, and lobby HUD resync.
+- Project has been pushed to `origin/master` on GitHub.
+- Recent multiplayer/lobby issues were addressed with ready lobby, snapshot bootstrap sync, prepared countdown, and lobby HUD resync.
+- User reported performance improved after HUD/pickup optimizations, then freezes appeared to be gone after fire visual churn and monster visual update reductions.
 - Best next refactor: continue reducing duplicated client snapshot application code if more client scripts start consuming bootstrap state.
 - Next UI candidate: improve responsive HUD sizing and layout for small/mobile viewports after Studio testing.
 - Next optimization candidates: profile `PowerupService`/`CurseService` 0.05s loops and fire/monster contact loops under multiplayer load.
