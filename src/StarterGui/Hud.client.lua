@@ -4,6 +4,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
+local RoundStates = require(Shared:WaitForChild("RoundStates"))
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local RoundStateChanged = Remotes:WaitForChild("RoundStateChanged")
@@ -108,6 +109,30 @@ local cupsTitle = createLabel("Title", cupsPanel, 15, true)
 cupsTitle.Text = "Cups"
 local cupRows = {}
 
+local loadingOverlay = Instance.new("Frame")
+loadingOverlay.Name = "LoadingOverlay"
+loadingOverlay.BackgroundColor3 = Color3.fromRGB(10, 12, 15)
+loadingOverlay.BorderSizePixel = 0
+loadingOverlay.Size = UDim2.fromScale(1, 1)
+loadingOverlay.Visible = false
+loadingOverlay.ZIndex = 100
+loadingOverlay.Parent = root
+
+local loadingLabel = Instance.new("TextLabel")
+loadingLabel.Name = "Label"
+loadingLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+loadingLabel.BackgroundTransparency = 1
+loadingLabel.Font = Enum.Font.GothamBold
+loadingLabel.Position = UDim2.fromScale(0.5, 0.5)
+loadingLabel.Size = UDim2.new(0, 320, 0, 48)
+loadingLabel.Text = "Loading..."
+loadingLabel.TextColor3 = Color3.fromRGB(245, 247, 250)
+loadingLabel.TextSize = 24
+loadingLabel.TextXAlignment = Enum.TextXAlignment.Center
+loadingLabel.TextYAlignment = Enum.TextYAlignment.Center
+loadingLabel.ZIndex = 101
+loadingLabel.Parent = loadingOverlay
+
 local function formatSeconds(seconds: number): string
 	seconds = math.max(0, math.floor(seconds))
 	local minutes = math.floor(seconds / 60)
@@ -181,15 +206,17 @@ local function updateHud()
 	local roundState = latestRound.state
 	local resultText = getResultText()
 
+	loadingOverlay.Visible = roundState == RoundStates.Loading
+
 	if resultText then
 		statusLabel.Text = resultText
 	else
 		statusLabel.Text = roundState
 	end
 
-	if roundState == "Playing" then
+	if roundState == RoundStates.Playing then
 		timerLabel.Text = `Time {formatSeconds(getRoundRemaining())}`
-	elseif roundState == "Countdown" then
+	elseif roundState == RoundStates.Countdown then
 		timerLabel.Text = `Starting in {math.ceil(getRoundRemaining())}`
 	else
 		timerLabel.Text = ""

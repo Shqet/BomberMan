@@ -1,6 +1,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -101,6 +101,10 @@ function MonsterService:Start()
 
 	self._monstersFolder = monstersFolder
 
+	RunService.Heartbeat:Connect(function()
+		self:_updateMonsterVisuals(os.clock())
+	end)
+
 	task.spawn(function()
 		while true do
 			self:_updateMonsters()
@@ -157,7 +161,14 @@ function MonsterService:_spawnMonster(monsterType: string)
 		direction = direction,
 		nextMoveAt = os.clock() + moveInterval,
 		moveInterval = moveInterval,
-		moveTween = nil,
+		visualX = spawnCell.x,
+		visualY = spawnCell.y,
+		moveFromX = spawnCell.x,
+		moveFromY = spawnCell.y,
+		moveToX = spawnCell.x,
+		moveToY = spawnCell.y,
+		moveStartedAt = 0,
+		moveDuration = 0,
 		part = createMonsterPart(monsterType, spawnCell.x, spawnCell.y),
 	}
 
@@ -227,28 +238,36 @@ function MonsterService:_moveMonster(monster, now: number)
 	end
 
 	if self:_canMonsterEnterCell(monster.type, nextX, nextY) then
+		monster.moveFromX = monster.visualX or monster.x
+		monster.moveFromY = monster.visualY or monster.y
+		monster.moveToX = nextX
+		monster.moveToY = nextY
+		monster.moveStartedAt = now
+		monster.moveDuration = monster.moveInterval * 0.9
 		monster.x = nextX
 		monster.y = nextY
 		monster.part:SetAttribute("GridX", monster.x)
 		monster.part:SetAttribute("GridY", monster.y)
-		self:_tweenMonsterToCell(monster)
 	end
 
 	monster.nextMoveAt = now + monster.moveInterval
 end
 
-function MonsterService:_tweenMonsterToCell(monster)
-	if monster.moveTween then
-		monster.moveTween:Cancel()
+function MonsterService:_updateMonsterVisuals(now: number)
+	for _, monster in ipairs(self._monsters) do
+		if monster.moveDuration > 0 then
+			local alpha = math.clamp((now - monster.moveStartedAt) / monster.moveDuration, 0, 1)
+			monster.visualX = monster.moveFromX + (monster.moveToX - monster.moveFromX) * alpha
+			monster.visualY = monster.moveFromY + (monster.moveToY - monster.moveFromY) * alpha
+			monster.part.Position = getMonsterWorldPosition(monster.visualX, monster.visualY)
+
+			if alpha >= 1 then
+				monster.moveDuration = 0
+				monster.visualX = monster.moveToX
+				monster.visualY = monster.moveToY
+			end
+		end
 	end
-
-	local tweenInfo = TweenInfo.new(monster.moveInterval * 0.85, Enum.EasingStyle.Linear, Enum.EasingDirection.Out)
-	local tween = TweenService:Create(monster.part, tweenInfo, {
-		Position = getMonsterWorldPosition(monster.x, monster.y),
-	})
-
-	monster.moveTween = tween
-	tween:Play()
 end
 
 function MonsterService:_pickAvailableDirection(monster)
@@ -307,10 +326,6 @@ end
 
 function MonsterService:_removeMonster(index: number)
 	local monster = self._monsters[index]
-	if monster and monster.moveTween then
-		monster.moveTween:Cancel()
-	end
-
 	if monster and monster.part then
 		monster.part:Destroy()
 	end

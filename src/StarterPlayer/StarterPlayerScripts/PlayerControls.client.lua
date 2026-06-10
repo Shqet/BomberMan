@@ -5,8 +5,14 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
+local RoundStates = require(Shared:WaitForChild("RoundStates"))
+
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local RoundStateChanged = Remotes:WaitForChild("RoundStateChanged")
 
 local localPlayer = Players.LocalPlayer
+local playerModule = require(localPlayer:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule"))
+local controls = playerModule:GetControls()
 
 local function disableJump(character)
 	local humanoid = character:WaitForChild("Humanoid")
@@ -31,10 +37,21 @@ local function updateCamera()
 	)
 end
 
+local function setControlsEnabled(isEnabled: boolean)
+	if isEnabled then
+		controls:Enable()
+	else
+		controls:Disable()
+	end
+end
+
 if localPlayer.Character then
 	disableJump(localPlayer.Character)
 end
 
 localPlayer.CharacterAdded:Connect(disableJump)
+RoundStateChanged.OnClientEvent:Connect(function(payload)
+	setControlsEnabled(not payload or payload.state ~= RoundStates.Loading)
+end)
 
 RunService:BindToRenderStep("BlastGridTopDownCamera", Enum.RenderPriority.Camera.Value + 1, updateCamera)

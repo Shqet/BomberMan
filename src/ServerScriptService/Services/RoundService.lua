@@ -96,6 +96,10 @@ function RoundService:StartRound()
 	end
 
 	self._roundPlayerCount = #players
+	self._roundStartedAt = nil
+	self._roundEndsAt = nil
+	self:SetState(RoundStates.Loading)
+	task.wait(0.15)
 
 	local spawnCells = self._arenaService:GetSpawnCells()
 
