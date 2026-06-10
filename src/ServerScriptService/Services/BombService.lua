@@ -19,6 +19,12 @@ BombService._explosionService = nil
 BombService._bombsByKey = {}
 BombService._bombsFolder = nil
 
+local PLACEABLE_BOMB_CELLS = {
+	[CellTypes.Empty] = true,
+	[CellTypes.Spawn] = true,
+	[CellTypes.Fire] = true,
+}
+
 local function getCharacterPosition(player: Player): Vector3?
 	local character = player.Character
 	if not character then
@@ -79,6 +85,7 @@ end
 function BombService:RequestPlaceBomb(player: Player)
 	local canPlace, reason, x, y = self:CanPlaceBomb(player)
 	if not canPlace then
+		warn(`Bomb rejected for {player.Name}: {reason}`)
 		return false, reason
 	end
 
@@ -118,13 +125,17 @@ function BombService:CanPlaceBomb(player: Player): (boolean, string?, number?, n
 	end
 
 	local cell = self._arenaService:GetCell(x, y)
-	if not cell or not self._arenaService:IsWalkable(x, y, player) then
+	if not cell then
 		return false, "CellBlocked"
 	end
 
 	local key = GridUtils.ToKey(x, y)
 	if self._bombsByKey[key] then
 		return false, "CellHasBomb"
+	end
+
+	if PLACEABLE_BOMB_CELLS[cell.type] ~= true then
+		return false, `CellTypeBlocked:{cell.type}`
 	end
 
 	return true, nil, x, y

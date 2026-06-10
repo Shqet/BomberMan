@@ -1,12 +1,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local UserInputService = game:GetService("UserInputService")
+local ContextActionService = game:GetService("ContextActionService")
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local RequestPlaceBomb = Remotes:WaitForChild("RequestPlaceBomb")
-
-local PLACE_BOMB_KEYS = {
-	[Enum.KeyCode.F] = true,
-}
 
 local inputDebounce = false
 
@@ -23,12 +19,17 @@ local function requestPlaceBomb()
 	end)
 end
 
-UserInputService.InputBegan:Connect(function(input, gameProcessedEvent)
-	if gameProcessedEvent then
-		return
-	end
-
-	if PLACE_BOMB_KEYS[input.KeyCode] then
+local function handlePlaceBomb(_actionName, inputState)
+	if inputState == Enum.UserInputState.Begin then
 		requestPlaceBomb()
 	end
-end)
+
+	return Enum.ContextActionResult.Sink
+end
+
+ContextActionService:BindAction(
+	"PlaceBomb",
+	handlePlaceBomb,
+	false,
+	Enum.KeyCode.F
+)

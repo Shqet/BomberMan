@@ -1,6 +1,7 @@
 local ServerScriptService = game:GetService("ServerScriptService")
 
 local Services = ServerScriptService:WaitForChild("Services")
+local WorldVisualService = require(Services.WorldVisualService)
 local RemoteService = require(Services.RemoteService)
 local ArenaService = require(Services.ArenaService)
 local PlayerStateService = require(Services.PlayerStateService)
@@ -8,6 +9,7 @@ local RoundService = require(Services.RoundService)
 local ExplosionService = require(Services.ExplosionService)
 local BombService = require(Services.BombService)
 
+WorldVisualService:Start()
 RemoteService:Start()
 PlayerStateService:Init(RemoteService)
 RoundService:Init(ArenaService, PlayerStateService, RemoteService)
