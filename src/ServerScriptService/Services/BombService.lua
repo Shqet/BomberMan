@@ -59,6 +59,23 @@ local function createBombPart(x: number, y: number)
 	return bombPart
 end
 
+local function createBombBlockerPart(x: number, y: number)
+	local cellSize = GameConfig.Grid.CellSize
+	local blockerPart = Instance.new("Part")
+
+	blockerPart.Name = `BombBlocker_{x}_{y}`
+	blockerPart.Anchored = true
+	blockerPart.CanCollide = false
+	blockerPart.CanTouch = false
+	blockerPart.CanQuery = false
+	blockerPart.CastShadow = false
+	blockerPart.Transparency = 1
+	blockerPart.Size = Vector3.new(cellSize * 0.86, cellSize * 1.6, cellSize * 0.86)
+	blockerPart.Position = GridUtils.GridToWorld(x, y) + Vector3.new(0, cellSize * 0.8, 0)
+
+	return blockerPart
+end
+
 function BombService:Init(arenaService, playerStateService, roundService, remoteService, explosionService)
 	self._arenaService = arenaService
 	self._playerStateService = playerStateService
@@ -79,6 +96,13 @@ function BombService:Start()
 
 	self._remoteService:GetEvent("RequestPlaceBomb").OnServerEvent:Connect(function(player)
 		self:RequestPlaceBomb(player)
+	end)
+
+	task.spawn(function()
+		while true do
+			self:_updateBombPassAllowedPlayers()
+			task.wait(0.1)
+		end
 	end)
 end
 
@@ -158,9 +182,11 @@ function BombService:PlaceBomb(player: Player, x: number, y: number)
 		previousCellType = cell.type,
 		passAllowedPlayers = self:_getPlayersInCell(x, y),
 		part = createBombPart(x, y),
+		blockerPart = createBombBlockerPart(x, y),
 	}
 
 	bomb.part.Parent = self._bombsFolder
+	bomb.blockerPart.Parent = self._bombsFolder
 	self._bombsByKey[key] = bomb
 	self._arenaService:SetCellType(x, y, CellTypes.Bomb)
 	self._playerStateService:IncrementActiveBombs(player)
@@ -178,6 +204,9 @@ function BombService:DetonateBomb(bomb, delaySeconds: number?)
 	end
 
 	bomb.state = BombStates.Detonating
+	if bomb.part then
+		bomb.part.Color = Color3.fromRGB(255, 177, 66)
+	end
 
 	task.delay(delaySeconds or 0, function()
 		if self._bombsByKey[bomb.key] ~= bomb or bomb.state ~= BombStates.Detonating then
@@ -211,6 +240,10 @@ function BombService:RemoveBomb(bomb)
 		bomb.part:Destroy()
 	end
 
+	if bomb.blockerPart then
+		bomb.blockerPart:Destroy()
+	end
+
 	if bomb.owner and bomb.owner.Parent == Players then
 		self._playerStateService:DecrementActiveBombs(bomb.owner)
 	end
@@ -242,6 +275,24 @@ function BombService:_getPlayersInCell(x: number, y: number)
 	end
 
 	return passAllowedPlayers
+end
+
+function BombService:_updateBombPassAllowedPlayers()
+	for _, bomb in pairs(self._bombsByKey) do
+		for player in pairs(table.clone(bomb.passAllowedPlayers)) do
+			local position = getCharacterPosition(player)
+			if not position then
+				bomb.passAllowedPlayers[player] = nil
+			else
+				local playerX, playerY = GridUtils.WorldToGrid(position)
+				if playerX ~= bomb.x or playerY ~= bomb.y then
+					bomb.passAllowedPlayers[player] = nil
+				end
+			end
+		end
+
+		bomb.blockerPart.CanCollide = next(bomb.passAllowedPlayers) == nil
+	end
 end
 
 return BombService
